@@ -124,3 +124,7 @@ The control channel only exists when the game is started with `-Dmaxful.control=
 - `src/main/shaders/cull.comp` — the GPU version of the raycaster (`glslc` rebuilds `cull.spv` via `./gradlew compileShaders`).
 - `src/client` — hooks into the game (mixins), benchmark runner, control channel, config screen, chest baker.
 - `docs/` — design and plan.
+
+## License
+
+Maxful is licensed under the MIT License. [License text](LICENSE)
