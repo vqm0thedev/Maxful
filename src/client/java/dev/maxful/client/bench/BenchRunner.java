@@ -12,14 +12,21 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.Vec3;
 
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
@@ -28,6 +35,7 @@ import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Deterministic benchmark. Enabled by {@code -Dmaxful.bench=<seconds>} (auto-start from the title screen)
@@ -45,6 +53,29 @@ public final class BenchRunner {
 	private static final double PATH_SECONDS = 60;
 	private static final double CIRCLE_RADIUS = 48, FLY_Y = 110;
 	private static final String SERVER = System.getProperty("maxful.benchServer");
+	private static final String FRAMEBUFFER = System.getProperty("maxful.benchFramebuffer");
+	private static final int FRAMEBUFFER_WIDTH = FRAMEBUFFER == null ? 0 : Integer.parseInt(FRAMEBUFFER.split("x", 2)[0]);
+	private static final int FRAMEBUFFER_HEIGHT = FRAMEBUFFER == null ? 0 : Integer.parseInt(FRAMEBUFFER.split("x", 2)[1]);
+	private static final View VIEW = View.parse(System.getProperty("maxful.benchView"));
+
+	private record View(ResourceKey<Level> dimension, Vec3 position, float yaw, float pitch) {
+		static View parse(String value) {
+			if (value == null) return null;
+			String[] parts = value.split(",", -1);
+			if (parts.length != 6) throw new IllegalArgumentException("Expected dimension,x,y,z,yaw,pitch for maxful.benchView");
+			Vec3 position = new Vec3(Double.parseDouble(parts[1]), Double.parseDouble(parts[2]), Double.parseDouble(parts[3]));
+			float yaw = Float.parseFloat(parts[4]), pitch = Float.parseFloat(parts[5]);
+			if (!Double.isFinite(position.x) || !Double.isFinite(position.y) || !Double.isFinite(position.z)
+					|| !Float.isFinite(yaw) || !Float.isFinite(pitch) || pitch < -90 || pitch > 90) {
+				throw new IllegalArgumentException("Benchmark view needs finite coordinates and angles, with pitch between -90 and 90");
+			}
+			return new View(ResourceKey.create(Registries.DIMENSION, Identifier.parse(parts[0])), position, yaw, pitch);
+		}
+
+		boolean reached(Minecraft mc) {
+			return mc.level.dimension().equals(dimension) && mc.player.position().distanceToSqr(position) < 0.01;
+		}
+	}
 
 	private enum State { IDLE, WAIT_TITLE, WAIT_WORLD, SETUP, WARMUP, RUN, DONE }
 
@@ -53,6 +84,7 @@ public final class BenchRunner {
 	private static boolean quitAfter;
 	private static boolean measureCurrentView;
 	private static int stateTicks;
+	private static int settledTicks;
 	private static long runStartNanos;
 	private static int shotsTaken;
 	private static FrameStats stats;
@@ -119,16 +151,23 @@ public final class BenchRunner {
 			}
 			case SETUP -> setup(mc);
 			case WARMUP -> {
-				placeCamera(mc, 0);
+				boolean reached = mc.level != null && mc.player != null && (VIEW == null || measureCurrentView || VIEW.reached(mc));
+				if (reached) placeCamera(mc, 0);
 				boolean ready = mc.level != null && mc.player != null
+						&& reached
 						&& mc.level.getChunkSource().hasChunk(mc.player.chunkPosition().x, mc.player.chunkPosition().z)
-						&& mc.levelRenderer.hasRenderedAllSections() && stateTicks > SETTLE_TICKS;
-				if (ready) beginRun(mc);
+						&& mc.levelRenderer.hasRenderedAllSections();
+				settledTicks = ready ? settledTicks + 1 : 0;
+				if (settledTicks >= SETTLE_TICKS) beginRun(mc);
 				else if (stateTicks > MAX_WARMUP_TICKS) abort(mc, "The benchmark scene did not finish loading");
 			}
 			case RUN -> {
 				if (mc.level == null || mc.player == null) {
 					abort(mc, "Disconnected during the benchmark");
+					return;
+				}
+				if (VIEW != null && !measureCurrentView && !mc.level.dimension().equals(VIEW.dimension())) {
+					abort(mc, "Changed dimension during the fixed-view benchmark");
 					return;
 				}
 				if (Boolean.getBoolean("maxful.benchShots")) {
@@ -159,6 +198,7 @@ public final class BenchRunner {
 	/** Called every frame so the camera moves smoothly regardless of tick rate. */
 	public static void frame(Minecraft mc) {
 		if (state == State.RUN) {
+			if (!checkFramebuffer(mc)) return;
 			// fixed speed: the path always takes PATH_SECONDS, a shorter run just stops earlier on the same path
 			double t = (System.nanoTime() - runStartNanos) / 1e9 / PATH_SECONDS;
 			placeCamera(mc, Math.min(1, t));
@@ -168,6 +208,7 @@ public final class BenchRunner {
 	private static void next(State s) {
 		state = s;
 		stateTicks = 0;
+		settledTicks = 0;
 	}
 
 	private static void openOrCreateWorld(Minecraft mc) {
@@ -195,6 +236,15 @@ public final class BenchRunner {
 		mc.options.enableVsync().set(false);
 		// the default "AFK" mode caps at 30 FPS after 60 s without input — a benchmark never touches the input
 		mc.options.inactivityFpsLimit().set(net.minecraft.client.InactivityFpsLimit.MINIMIZED);
+		if (VIEW != null && !measureCurrentView) {
+			if (server == null) {
+				abort(mc, "BENCH_VIEW needs the local benchmark world. Use PATHMODE=current on a dedicated server.");
+				return;
+			}
+			prepareView(mc, server);
+			next(seconds > 0 ? State.WARMUP : State.IDLE);
+			return;
+		}
 		if (measureCurrentView || server == null) {
 			if (!measureCurrentView) {
 				double x = BASE ? BASE_X : GROUND || STILL ? GROUND_CX + GROUND_RADIUS : CIRCLE_RADIUS;
@@ -244,6 +294,22 @@ public final class BenchRunner {
 		});
 	}
 
+	private static void prepareView(Minecraft mc, IntegratedServer server) {
+		var playerId = mc.player.getUUID();
+		var target = VIEW.position();
+		server.execute(() -> {
+			ServerLevel level = server.getLevel(VIEW.dimension());
+			ServerPlayer player = server.getPlayerList().getPlayer(playerId);
+			if (level == null || player == null) {
+				mc.execute(() -> abort(mc, "Could not place the player in " + VIEW.dimension().identifier()));
+				return;
+			}
+			player.getAbilities().flying = true;
+			player.onUpdateAbilities();
+			player.teleportTo(level, target.x, target.y, target.z, Set.of(), VIEW.yaw(), VIEW.pitch(), true);
+		});
+	}
+
 	/** "sky" (default), "ground" (terrain-following), or "still" (hold the starting ground pose). */
 	private static final boolean GROUND = "ground".equals(System.getProperty("maxful.benchPath"));
 	private static final boolean STILL = "still".equals(System.getProperty("maxful.benchPath"));
@@ -257,6 +323,13 @@ public final class BenchRunner {
 	/** t in [0,1]: first 70% one lap of a circle looking along it, last 30% a 360° spin on the spot. */
 	private static void placeCamera(Minecraft mc, double t) {
 		if (mc.player == null || measureCurrentView) return;
+		if (VIEW != null) {
+			Vec3 target = VIEW.position();
+			mc.player.getAbilities().flying = true;
+			mc.player.setDeltaMovement(0, 0, 0);
+			mc.player.snapTo(target.x, target.y, target.z, VIEW.yaw(), VIEW.pitch());
+			return;
+		}
 		if (BASE) {
 			mc.player.getAbilities().flying = true;
 			mc.player.setDeltaMovement(0, 0, 0);
@@ -303,6 +376,7 @@ public final class BenchRunner {
 	}
 
 	private static void beginRun(Minecraft mc) {
+		if (!checkFramebuffer(mc)) return;
 		stats = new FrameStats();
 		FrameClock.recordInto(stats);
 		FramePhases.start();
@@ -314,6 +388,14 @@ public final class BenchRunner {
 		Maxful.LOG.info("Benchmark running for {} s", seconds);
 	}
 
+	private static boolean checkFramebuffer(Minecraft mc) {
+		if (FRAMEBUFFER == null) return true;
+		var target = mc.getMainRenderTarget();
+		if (target.width == FRAMEBUFFER_WIDTH && target.height == FRAMEBUFFER_HEIGHT) return true;
+		abort(mc, "Expected framebuffer " + FRAMEBUFFER + ", got " + target.width + "x" + target.height);
+		return false;
+	}
+
 	private static void finish(Minecraft mc) {
 		FrameClock.recordInto(null);
 		next(State.DONE);
@@ -323,7 +405,14 @@ public final class BenchRunner {
 		o.addProperty("seconds", seconds);
 		o.addProperty("minecraft", net.minecraft.SharedConstants.getCurrentVersion().id());
 		o.addProperty("session", mc.getSingleplayerServer() == null ? "multiplayer" : "singleplayer");
-		o.addProperty("path", measureCurrentView ? "current" : System.getProperty("maxful.benchPath", "sky"));
+		o.addProperty("path", measureCurrentView ? "current" : VIEW != null ? "fixed" : System.getProperty("maxful.benchPath", "sky"));
+		o.addProperty("dimension", mc.level.dimension().identifier().toString());
+		o.addProperty("cameraX", mc.player.getX());
+		o.addProperty("cameraY", mc.player.getY());
+		o.addProperty("cameraZ", mc.player.getZ());
+		o.addProperty("cameraYaw", mc.player.getYRot());
+		o.addProperty("cameraPitch", mc.player.getXRot());
+		o.addProperty("textureFiltering", mc.options.textureFiltering().get().toString());
 		o.add("frames", stats.toJson());
 		JsonObject mem = new JsonObject();
 		mem.addProperty("heapUsedMB", (rt.totalMemory() - rt.freeMemory()) >> 20);

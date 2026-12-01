@@ -182,6 +182,7 @@ public final class MaxfulConfigScreen extends VideoSettingsScreen {
 	private void addChunkOptions() {
 		addVanilla(options.renderDistance(), options.simulationDistance(),
 				options.prioritizeChunkUpdates(), options.chunkSectionFadeInTime());
+		toggle("batchLightInvalidations", "Batch light update redraws", "Coalesces repeated redraw requests for the same chunk section during light updates.", true, false);
 		toggle("fastChunkDrawSetup", "Fast chunk draw setup", "Reuses data when building the terrain draw list.", !sodium, false);
 		toggle("skipGlErrorChecks", "Fast chunk uploads", "Skips OpenGL error checks around chunk mesh uploads.", true, false);
 		slider("uploadBudgetMicros", "Chunk upload time budget", 0, 5000, 50, " µs", "Vanilla",
@@ -204,6 +205,11 @@ public final class MaxfulConfigScreen extends VideoSettingsScreen {
 				"Sets Maxful’s distance limit for rendering block entities.", true);
 		toggle("chestFrustumCulling", "Chest frustum culling", "Skips chests outside the camera view.", !Maxful.isLoaded("entity_model_features"), false);
 		toggle("particleBatchCulling", "Particle batch culling", "Checks visibility for large particle groups on a worker thread.", true, false);
+		slider("particleRenderDistance", "Particle render distance", 0, 128, 8, " blocks", "Unlimited",
+				"Limits how far away quad particles are drawn. Useful in scenes with dense effects.", true);
+		slider("playerRenderDistance", "Player render distance", 0, 128, 8, " blocks", "Unlimited",
+				"Limits how far away remote players are drawn. Local, glowing, and camera entities keep their usual behavior.", true);
+		toggle("skipEmptyOutlineComposite", "Skip empty outline pass", "Skips blending the outline texture when no outlines were drawn. Disable if a mod draws directly to the outline texture.", true, false);
 		toggle("occlusionCulling", "Entity occlusion culling", "Checks whether blocks hide entities and block entities. Requires the corresponding culling option.", true, false);
 		String backend = config.computeBackend != null && BACKENDS.contains(config.computeBackend) ? config.computeBackend : "auto";
 		CycleButton<String> compute = CycleButton.<String>builder(value -> Component.literal(switch (value) {

@@ -45,11 +45,24 @@ chunk memory arena are experimental and off by default.
 | Chunk uploads and draw setup | Spreads mesh uploads across frames, skips OpenGL error round trips, and reuses draw setup data when preparing vanilla terrain. These options target frame-time spikes while chunks load. |
 | Model memory and texture uploads | Shares identical block-model data and batches uploads of static sprites during resource loading. |
 | Particle culling | Checks visibility for large batches of particles on a worker thread. |
+| Crowds and particles | Optional player and particle render distances reduce what the client draws in crowded areas. |
+| Lighting updates | Drops duplicate section redraw requests within a client light-update batch. |
 | Startup | Defers narrator initialization when narration is off and can skip telemetry and background Realms notification checks. |
 | JVM guidance | Checks heap size and garbage collector flags and shows advice in the **Advanced** tab. |
 
 Maxful stores its options in `config/maxful.json`. Benchmarks include the hardware, test conditions, and
 frame-time measurements. [Benchmark results](docs/bench-2026-11-29.md)
+
+## Multiplayer privacy and latency
+
+The sign editor keeps literal text and explicit fallback text from multiplayer servers. This prevents
+locally resolved translations or key bindings from being included in sign edit replies. Registered
+Fabric mod channels keep their own receivers. The client discards unhandled play payloads.
+
+Minecraft already handles socket I/O on Netty threads and uses TCP_NODELAY. A Minecraft connection
+uses the route selected by the operating system. Combining Ethernet and Wi‑Fi for one connection
+requires multipath support at the other endpoint or a compatible relay. Connection latency depends on
+server location, routing, and congestion.
 
 ## Distant terrain and LOD
 
@@ -90,6 +103,9 @@ Each run opens Minecraft, creates or loads the `maxful-bench` world (seed 867530
 ring of chests in the sky), flies a fixed camera path and writes `run/maxful-bench/<profile>-<time>.json`
 (avg FPS, 1%/0.1% lows, frame-time percentiles, GC, culling stats). On hybrid-GPU Linux laptops the script puts
 the game on the NVIDIA GPU so the iGPU is free for Maxful.
+
+The 300 FPS target uses separate native 2560×1440 runs for the Overworld, Nether, and End.
+[1440p benchmark procedure and results](docs/bench-1440p.md)
 
 For the dedicated-server benchmark, copy the benchmark world into a separate Minecraft 1.21.11 server bound to localhost. The dev client uses a fresh offline player name for each run. Use a view distance of 12 and creative flight or spectator mode. Set the world spawn within eight blocks of `(-20, 68, -60)` for `ground` or `still`, and `(48, 110, 0)` for `sky`. Run `./bench.sh vanilla 30` with the same environment and without `MIN_FPS` to get a baseline. The result records the actual framebuffer size, effective view distance, average FPS, and 1% lows.
 

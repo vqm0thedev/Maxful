@@ -60,6 +60,9 @@ public final class CullingManager {
 	private volatile String backendMode;
 	private long tick;
 	private ClientLevel gridLevel;
+	private ClientLevel seenLevel;
+	private boolean collectEntityCandidates;
+	private boolean collectThisFrame;
 	private long terrainRevision;
 	private long gridRevision = -1; // written by the worker before releasing busy
 	private BlockPos gridOrigin = BlockPos.ZERO;
@@ -77,6 +80,11 @@ public final class CullingManager {
 
 	private CullingManager() {}
 
+	public void beginRenderFrame() {
+		collectThisFrame = collectEntityCandidates;
+		collectEntityCandidates = false;
+	}
+
 	// ---------- render thread ----------
 
 	/**
@@ -86,12 +94,18 @@ public final class CullingManager {
 	 */
 	public boolean hideEntity(Entity entity, double camX, double camY, double camZ) {
 		MaxfulConfig c = Maxful.config();
-		if (!c.entityCulling || entity instanceof Player) return false;
+		if (entity instanceof Player) {
+			double limit = c.playerRenderDistance;
+			return limit > 0 && entity.distanceToSqr(camX, camY, camZ) > limit * limit && !exempt(entity);
+		}
+		if (!c.entityCulling) return false;
 		double d = c.entityCullDistance;
 		double dx = entity.getX() - camX, dy = entity.getY() - camY, dz = entity.getZ() - camZ;
-		boolean tooFar = dx * dx + dy * dy + dz * dz > d * d && entity.getBbWidth() < 4 && entity.getBbHeight() < 4;
+		boolean inRange = dx * dx + dy * dy + dz * dz <= d * d;
+		boolean tooFar = !inRange && entity.getBbWidth() < 4 && entity.getBbHeight() < 4;
 		if (!tooFar) {
 			if (!c.occlusionCulling) return false;
+			if (collectThisFrame && inRange && seenEntityIds.add(entity.getId())) seenEntities.add(entity);
 			Results r = results;
 			if (r == null) return false;
 			AABB tested = r.hiddenEntities.get(entity.getId());
@@ -152,7 +166,12 @@ public final class CullingManager {
 		tick++;
 		MaxfulConfig c = Maxful.config();
 		ClientLevel level = mc.level;
+		if (seenLevel != level) {
+			clearSeen();
+			seenLevel = level;
+		}
 		boolean active = level != null && c.occlusionCulling && (c.entityCulling || c.blockEntityCulling);
+		collectEntityCandidates = active && c.entityCulling;
 		if (!active) {
 			clearSeen();
 			results = null;
@@ -173,10 +192,11 @@ public final class CullingManager {
 		}
 		BlockPos origin = gridOrigin;
 		int ox = origin.getX(), oy = origin.getY(), oz = origin.getZ();
-		if (c.entityCulling) collectEntities(level, cp, c.entityCullDistance);
-		int ne = seenEntities.size(), nb = seenBlockEntities.size();
+		int ne = c.entityCulling ? seenEntities.size() : 0;
+		int nb = c.blockEntityCulling ? seenBlockEntities.size() : 0;
 		int n = ne + nb;
 		if (n == 0) {
+			clearSeen();
 			results = null;
 			lastTested = lastHidden = 0;
 			lastJobMs = 0;
@@ -245,16 +265,6 @@ public final class CullingManager {
 				busy.set(false);
 			}
 		});
-	}
-
-	/** Entities in range that occlusion could hide (players and named entities never are). */
-	private void collectEntities(ClientLevel level, Vec3 cam, int maxDistance) {
-		double max2 = (double) maxDistance * maxDistance;
-		for (Entity e : level.entitiesForRendering()) {
-			if (e instanceof Player) continue;
-			if (e.distanceToSqr(cam) > max2) continue;
-			if (seenEntityIds.add(e.getId())) seenEntities.add(e);
-		}
 	}
 
 	private static int origin(double coordinate) {

@@ -1,6 +1,7 @@
 package dev.maxful.client.mixin;
 
 import dev.maxful.client.bench.FramePhases;
+import dev.maxful.client.cull.CullingManager;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -33,6 +34,7 @@ abstract class MinecraftPhasesMixin {
 
 	@Inject(method = "runTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;render(Lnet/minecraft/client/DeltaTracker;Z)V"))
 	private void maxful$renderBegin(boolean advance, CallbackInfo ci) {
+		CullingManager.get().beginRenderFrame();
 		FramePhases.begin(FramePhases.RENDER);
 		if (FramePhases.recording()) dev.maxful.client.bench.GpuTimer.beginFrame();
 	}

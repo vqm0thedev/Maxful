@@ -19,6 +19,12 @@ public final class MaxfulConfig {
 	public boolean chestFrustumCulling = true;
 	/** Batch visibility math on a worker for large groups of particles. */
 	public boolean particleBatchCulling = true;
+	/** Ignore duplicate section render invalidations within a client light-update batch. */
+	public boolean batchLightInvalidations = true;
+	public int particleRenderDistance = 0;
+	public int playerRenderDistance = 0;
+	/** Skip compositing the full-screen outline texture on frames with no entity outline draws. */
+	public boolean skipEmptyOutlineComposite = true;
 	/** Raycast-based occlusion test (needs entity/block-entity culling on). */
 	public boolean occlusionCulling = true;
 	public int entityCullDistance = 96;
@@ -54,6 +60,8 @@ public final class MaxfulConfig {
 		computeBackend = "cpu";
 		uploadBudgetMicros = 0; // non-boolean features need their own "off" value
 		uploadBudgetKB = 0;
+		particleRenderDistance = 0;
+		playerRenderDistance = 0;
 	}
 
 	/** Sets an option by field name from text. Returns false for unknown names or unparsable values. */
