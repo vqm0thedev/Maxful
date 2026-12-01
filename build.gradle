@@ -1,0 +1,85 @@
+plugins {
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+}
+
+base { archivesName = 'maxful' }
+
+repositories {
+	maven { name = 'Terraformers'; url = 'https://maven.terraformersmc.com/' }
+}
+
+loom {
+	splitEnvironmentSourceSets()
+	mods {
+		maxful {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+	runs {
+		bench {
+			inherit client
+			name = 'Maxful Benchmark'
+			vmArgs '-Dmaxful.control=true'
+			property 'maxful.bench', project.findProperty('benchSeconds') ?: '60'
+			property 'maxful.profile', project.findProperty('profile') ?: 'all'
+			if (project.findProperty('benchShots')) property 'maxful.benchShots', 'true'
+			if (project.findProperty('benchPath')) property 'maxful.benchPath', project.findProperty('benchPath')
+			if (project.findProperty('benchServer')) property 'maxful.benchServer', project.findProperty('benchServer')
+			if (project.findProperty('benchUser')) programArgs '--username', project.property('benchUser')
+			if (project.findProperty('benchWindow')) {
+				def dimensions = project.property('benchWindow').split('x')
+				programArgs '--width', dimensions[0], '--height', dimensions[1]
+			}
+			if (project.findProperty('jfr')) vmArgs "-XX:StartFlightRecording=filename=${file('run/' + project.findProperty('jfr') + '.jfr').absolutePath},settings=profile"
+			if (project.findProperty('benchConfig')) property 'maxful.config', file(project.findProperty('benchConfig')).absolutePath
+			runDir 'run'
+		}
+	}
+}
+
+loom.runs.client.vmArgs('-Dmaxful.control=true')
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	modCompileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
+	modLocalRuntime "com.terraformersmc:modmenu:${project.modmenu_version}"
+
+	// Vulkan compute for the secondary GPU. Pure Java on Linux/Windows; same LWJGL version Minecraft ships.
+	implementation "org.lwjgl:lwjgl-vulkan:3.3.3"
+	include "org.lwjgl:lwjgl-vulkan:3.3.3"
+
+	testImplementation platform('org.junit:junit-bom:5.11.4')
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+processResources {
+	def version = project.version
+	inputs.property 'version', version
+	filesMatching('fabric.mod.json') { expand 'version': version }
+}
+
+tasks.withType(JavaCompile).configureEach { it.options.release = 21 }
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_21
+	targetCompatibility = JavaVersion.VERSION_21
+}
+
+test {
+	useJUnitPlatform()
+	systemProperty 'org.lwjgl.system.stackSize', '256'
+	testLogging { events 'passed', 'skipped', 'failed'; exceptionFormat 'full' }
+}
+
+// Recompile SPIR-V when glslc is available; the committed .spv is used otherwise.
+tasks.register('compileShaders', Exec) {
+	inputs.dir 'src/main/shaders'
+	outputs.file 'src/main/resources/assets/maxful/shaders/cull.spv'
+	commandLine 'glslc', '--target-env=vulkan1.1', '-O', 'src/main/shaders/cull.comp', '-o', 'src/main/resources/assets/maxful/shaders/cull.spv'
+	onlyIf { ['glslc', '--version'].execute().waitFor() == 0 }
+}

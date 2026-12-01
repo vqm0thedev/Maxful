@@ -1,0 +1,331 @@
+package dev.maxful.client.gui;
+
+import com.mojang.blaze3d.platform.Monitor;
+import com.mojang.blaze3d.platform.VideoMode;
+import com.mojang.blaze3d.platform.Window;
+import dev.maxful.Maxful;
+import dev.maxful.config.MaxfulConfig;
+import dev.maxful.jvm.JvmAdvisor;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.OptionInstance;
+import net.minecraft.client.Options;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractSliderButton;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.CycleButton;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.options.VideoSettingsScreen;
+import net.minecraft.network.chat.CommonComponents;
+import net.minecraft.network.chat.Component;
+import org.jspecify.annotations.Nullable;
+
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.function.Supplier;
+
+public final class MaxfulConfigScreen extends VideoSettingsScreen {
+	private enum Page {
+		GENERAL("General"), QUALITY("Quality"), CHUNKS("Chunks"), PERFORMANCE("Performance"), ADVANCED("Advanced");
+
+		final Component label;
+
+		Page(String label) {
+			this.label = Component.literal(label);
+		}
+	}
+
+	private static final List<String> BACKENDS = List.of("auto", "cpu", "secondary", "primary");
+	private static final int BUTTON_HEIGHT = 20;
+	private static final int GAP = 5;
+	private static final int ACCENT = 0xFFA6E38A;
+
+	private final MaxfulConfig config = Maxful.config();
+	private final boolean sodium = Maxful.isLoaded("sodium");
+	private final @Nullable Supplier<Screen> previousVideoSettings;
+	private final EnumMap<Page, MenuButton> tabs = new EnumMap<>(Page.class);
+	private Page page = Page.GENERAL;
+	private String query = "";
+	private EditBox search;
+	private GraphicsOptionsList settings;
+	private boolean configChanged;
+	private boolean rebuildChunks;
+
+	public MaxfulConfigScreen(Screen parent) {
+		this(parent, null);
+	}
+
+	public MaxfulConfigScreen(Screen parent, @Nullable Supplier<Screen> previousVideoSettings) {
+		super(parent, Minecraft.getInstance(), Minecraft.getInstance().options);
+		this.previousVideoSettings = previousVideoSettings;
+	}
+
+	@Override
+	public Component getTitle() {
+		return Component.literal("Maxful Video Settings");
+	}
+
+	@Override
+	protected void init() {
+		tabs.clear();
+		int panelWidth = Math.min(width - 20, 700);
+		int left = (width - panelWidth) / 2;
+		boolean sidebar = panelWidth >= 400 && height >= 200;
+		int navigationWidth = sidebar ? 116 : panelWidth;
+		int tabsY = 54;
+		int tabWidth = sidebar ? navigationWidth : (navigationWidth - GAP * (Page.values().length - 1)) / Page.values().length;
+
+		search = addRenderableWidget(new EditBox(font, left, 29, navigationWidth, BUTTON_HEIGHT, Component.literal("Search options")));
+		search.setHint(Component.literal("Search options"));
+		search.setMaxLength(80);
+		search.setValue(query);
+		search.setResponder(value -> {
+			query = value;
+			refreshOptions();
+		});
+
+		int i = 0;
+		for (Page target : Page.values()) {
+			int x = sidebar ? left : left + i * (tabWidth + GAP);
+			int y = sidebar ? tabsY + i * (BUTTON_HEIGHT + GAP) : tabsY;
+			tabs.put(target, addRenderableWidget(new MenuButton(x, y, tabWidth, target.label, () -> selectPage(target))));
+			i++;
+		}
+
+		int listX = sidebar ? left + navigationWidth + 2 * GAP : left;
+		int listY = sidebar ? 27 : tabsY + BUTTON_HEIGHT + GAP;
+		int listWidth = left + panelWidth - listX;
+		settings = addRenderableWidget(new GraphicsOptionsList(minecraft, this, listX, listY, listWidth, Math.max(1, height - listY - 34)));
+		list = settings;
+		addOptions();
+		refreshTabs();
+
+		int footerY = height - 27;
+		addRenderableWidget(new MenuButton(left + panelWidth - 84, footerY, 84, CommonComponents.GUI_DONE, this::onClose));
+		if (previousVideoSettings != null) {
+			addRenderableWidget(new MenuButton(left, footerY, 122, Component.literal("Sodium Settings…"), () -> {
+				settings.applyUnsavedChanges();
+				minecraft.getWindow().changeFullscreenVideoMode();
+				minecraft.setScreen(previousVideoSettings.get());
+			}));
+		}
+	}
+
+	@Override
+	protected void repositionElements() {
+		double scroll = settings.scrollAmount();
+		settings.applyUnsavedChanges();
+		rebuildWidgets();
+		settings.setScrollAmount(scroll);
+	}
+
+	private void selectPage(Page target) {
+		page = target;
+		if (query.isEmpty()) {
+			refreshOptions();
+		} else {
+			search.setValue("");
+		}
+	}
+
+	private void refreshOptions() {
+		settings.applyUnsavedChanges();
+		settings.clearRows();
+		addOptions();
+		refreshTabs();
+	}
+
+	private void refreshTabs() {
+		tabs.forEach((target, button) -> button.selected = target == page && query.isBlank());
+	}
+
+	@Override
+	protected void addOptions() {
+		String filter = query.strip().toLowerCase(Locale.ROOT);
+		settings.setFilter(filter);
+		for (Page target : Page.values()) {
+			if (filter.isEmpty() && target != page) continue;
+			switch (target) {
+				case GENERAL -> {
+					addVanilla(options.renderDistance(), options.simulationDistance(), options.guiScale(),
+							options.fullscreen(), fullscreenResolution(), options.enableVsync(),
+							options.framerateLimit(), options.inactivityFpsLimit(), options.gamma());
+				}
+				case QUALITY -> {
+					addVanilla(options.graphicsPreset(), options.ambientOcclusion(), options.cloudStatus(),
+							options.cloudRange(), options.cutoutLeaves(), options.improvedTransparency(),
+							options.particles(), options.weatherRadius(), options.biomeBlendRadius(),
+							options.entityShadows(), options.entityDistanceScaling(), options.mipmapLevels(),
+							options.textureFiltering(), options.maxAnisotropyBit(), options.menuBackgroundBlurriness(),
+							options.vignette(), options.attackIndicator(), options.showAutosaveIndicator());
+				}
+				case CHUNKS -> addChunkOptions();
+				case PERFORMANCE -> addPerformanceOptions();
+				case ADVANCED -> {
+					toggle("memoryDedup", "Model memory deduplication", "Shares identical model data when resources load.", true, false);
+					toggle("directAtlasUpload", "Batched texture atlas uploads", "Uploads static atlas textures together when resource packs load.", true, false);
+					toggle("debloat", "Debloat", "Skips telemetry and background Realms notifications. Restart to apply startup changes.", true, false);
+					if (filter.isEmpty()) {
+						settings.addText(Component.literal(String.join("\n", JvmAdvisor.current())));
+					}
+				}
+			}
+		}
+		if (settings.children().isEmpty()) {
+			settings.addText(Component.literal("No matching options"));
+		}
+	}
+
+	private void addChunkOptions() {
+		addVanilla(options.renderDistance(), options.simulationDistance(),
+				options.prioritizeChunkUpdates(), options.chunkSectionFadeInTime());
+		toggle("fastChunkDrawSetup", "Fast chunk draw setup", "Reuses data when building the terrain draw list.", !sodium, false);
+		toggle("skipGlErrorChecks", "Fast chunk uploads", "Skips OpenGL error checks around chunk mesh uploads.", true, false);
+		slider("uploadBudgetMicros", "Chunk upload time budget", 0, 5000, 50, " µs", "Vanilla",
+				"Limits time spent uploading finished chunk meshes each frame. Vanilla uploads every ready mesh immediately.", !sodium);
+		slider("uploadBudgetKB", "Chunk upload byte budget", 0, 8192, 128, " KiB", "Unlimited",
+				"Limits arena vertex uploads per frame while the chunk arena and time budget are enabled.", !sodium);
+		toggle("chunkArena", "Chunk memory arena", "Experimental. Stores chunk meshes in shared GPU buffers.", !sodium, true);
+		slider("chunkArenaMaxPages", "Chunk arena page limit", 1, 32, 1, "", "",
+				"Each page can use 64 MiB of VRAM. Restart to apply changes to an active arena.", !sodium);
+		toggle("gpuOcclusionCulling", "GPU chunk culling", "Experimental. Uses terrain depth to hide occluded sections when the camera is still. Requires OpenGL 4.5.", !sodium, false);
+		toggle("blockEntityBaking", "Bake closed chests", "Draws closed chests as part of the chunk mesh.", !sodium, true);
+	}
+
+	private void addPerformanceOptions() {
+		toggle("entityCulling", "Entity culling", "Skips entities that are too far away or hidden behind blocks.", true, false);
+		slider("entityCullDistance", "Entity cull distance", 16, 256, 1, " blocks", "",
+				"Sets Maxful’s distance limit for rendering entities.", true);
+		toggle("blockEntityCulling", "Block entity culling", "Skips block entities that are too far away or hidden behind blocks.", true, false);
+		slider("blockEntityCullDistance", "Block entity cull distance", 16, 256, 1, " blocks", "",
+				"Sets Maxful’s distance limit for rendering block entities.", true);
+		toggle("chestFrustumCulling", "Chest frustum culling", "Skips chests outside the camera view.", !Maxful.isLoaded("entity_model_features"), false);
+		toggle("particleBatchCulling", "Particle batch culling", "Checks visibility for large particle groups on a worker thread.", true, false);
+		toggle("occlusionCulling", "Entity occlusion culling", "Checks whether blocks hide entities and block entities. Requires the corresponding culling option.", true, false);
+		String backend = config.computeBackend != null && BACKENDS.contains(config.computeBackend) ? config.computeBackend : "auto";
+		CycleButton<String> compute = CycleButton.<String>builder(value -> Component.literal(switch (value) {
+			case "auto" -> "Auto";
+			case "cpu" -> "CPU";
+			case "secondary" -> "Second GPU";
+			default -> "Game GPU";
+		}), backend).withValues(BACKENDS)
+				.withTooltip(value -> Tooltip.create(Component.literal("Auto uses a second Vulkan-capable GPU when available and falls back to the CPU.")))
+				.create(0, 0, settings.controlWidth(), BUTTON_HEIGHT,
+						Component.literal("Occlusion compute device"), (button, value) -> setConfig("computeBackend", value, false));
+		settings.addRow(compute, "Occlusion compute device");
+	}
+
+	private void addVanilla(OptionInstance<?>... instances) {
+		for (OptionInstance<?> instance : instances) settings.addOption(instance);
+	}
+
+	private OptionInstance<Integer> fullscreenResolution() {
+		Window window = minecraft.getWindow();
+		Monitor monitor = window.findBestMonitor();
+		int count = monitor == null ? 0 : monitor.getModeCount();
+		int current = count == 0 ? -1 : window.getPreferredFullscreenVideoMode().map(monitor::getVideoModeIndex).orElse(-1);
+		current = Math.max(-1, Math.min(current, count - 1));
+		return new OptionInstance<>("options.fullscreen.resolution", OptionInstance.noTooltip(), (caption, index) -> {
+			if (count == 0) return Component.translatable("options.fullscreen.unavailable");
+			if (index == -1) return Options.genericValueLabel(caption, Component.translatable("options.fullscreen.current"));
+			VideoMode mode = monitor.getMode(index);
+			int bits = mode.getRedBits() + mode.getGreenBits() + mode.getBlueBits();
+			return Options.genericValueLabel(caption, Component.translatable("options.fullscreen.entry",
+					mode.getWidth(), mode.getHeight(), mode.getRefreshRate(), bits));
+		}, new OptionInstance.IntRange(-1, count - 1), current,
+				index -> window.setPreferredFullscreenVideoMode(index == -1 ? Optional.empty() : Optional.of(monitor.getMode(index))));
+	}
+
+	private void toggle(String key, String label, String description, boolean available, boolean rebuild) {
+		String reason = key.equals("chestFrustumCulling") ? "Entity Model Features is active." : "Sodium manages chunk rendering.";
+		Tooltip tooltip = optionTooltip(description, available, reason);
+		CycleButton<Boolean> control = CycleButton.onOffBuilder(Boolean.parseBoolean(config.get(key)))
+				.withTooltip(value -> tooltip)
+				.create(0, 0, settings.controlWidth(), BUTTON_HEIGHT, Component.literal(label),
+						(button, value) -> setConfig(key, value.toString(), rebuild));
+		control.active = available;
+		settings.addRow(control, label);
+	}
+
+	private void slider(String key, String label, int min, int max, int step, String unit, String zero,
+						String description, boolean available) {
+		int current = Integer.parseInt(config.get(key));
+		int lower = Math.min(min, current);
+		int upper = Math.max(max, current);
+		AbstractSliderButton control = new AbstractSliderButton(0, 0, settings.controlWidth(), BUTTON_HEIGHT,
+				sliderLabel(label, current, unit, zero), (current - (double) lower) / (upper - (double) lower)) {
+			private int currentValue() {
+				double raw = lower + value * (upper - (double) lower);
+				long stepped = min + step * Math.round((raw - min) / step);
+				return Math.clamp(stepped, lower, upper);
+			}
+
+			@Override
+			protected void updateMessage() {
+				setMessage(sliderLabel(label, currentValue(), unit, zero));
+			}
+
+			@Override
+			protected void applyValue() {
+				setConfig(key, Integer.toString(currentValue()), false);
+			}
+		};
+		control.active = available;
+		control.setTooltip(optionTooltip(description, available, "Sodium manages chunk rendering."));
+		settings.addRow(control, label);
+	}
+
+	private static Component sliderLabel(String label, int value, String unit, String zero) {
+		return Options.genericValueLabel(Component.literal(label),
+				Component.literal(value == 0 && !zero.isEmpty() ? zero : value + unit));
+	}
+
+	private static Tooltip optionTooltip(String description, boolean available, String reason) {
+		return Tooltip.create(Component.literal(available ? description : reason + "\n" + description));
+	}
+
+	private void setConfig(String key, String value, boolean rebuild) {
+		if (value.equals(config.get(key))) return;
+		config.set(key, value);
+		configChanged = true;
+		rebuildChunks |= rebuild;
+	}
+
+	@Override
+	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+		super.render(graphics, mouseX, mouseY, partialTick);
+		graphics.drawCenteredString(font, getTitle(), width / 2, 12, 0xFFFFFFFF);
+	}
+
+	@Override
+	public void removed() {
+		super.removed();
+		if (configChanged) {
+			Maxful.saveConfig();
+			if (rebuildChunks && minecraft.level != null) minecraft.levelRenderer.allChanged();
+			configChanged = false;
+			rebuildChunks = false;
+		}
+	}
+
+	private final class MenuButton extends Button {
+		private boolean selected;
+
+		MenuButton(int x, int y, int width, Component label, Runnable action) {
+			super(x, y, width, BUTTON_HEIGHT, label, button -> action.run(), DEFAULT_NARRATION);
+		}
+
+		@Override
+		protected void renderContents(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+			int background = isHoveredOrFocused() ? 0xED45494C : 0xDE26292C;
+			graphics.fill(getX(), getY(), getRight(), getBottom(), background);
+			if (selected) {
+				graphics.fill(getX(), getBottom() - 2, getRight(), getBottom(), ACCENT);
+			}
+			renderDefaultLabel(graphics.textRendererForWidget(this, GuiGraphics.HoveredTextEffects.NONE));
+		}
+	}
+}

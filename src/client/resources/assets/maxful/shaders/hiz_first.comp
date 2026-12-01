@@ -1,0 +1,24 @@
+#version 330 core
+#extension GL_ARB_compute_shader : require
+#extension GL_ARB_shader_image_load_store : require
+#extension GL_ARB_shader_storage_buffer_object : require
+#extension GL_ARB_shading_language_420pack : require
+// Level 0 of the depth pyramid: each texel = farthest (max) of a 2x2 block of the depth buffer.
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(binding = 13) uniform sampler2D depthTex;
+layout(r32f, binding = 0) uniform writeonly image2D dst;
+uniform ivec2 srcSize;
+uniform ivec2 dstSize;
+
+void main() {
+	ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+	if (p.x >= dstSize.x || p.y >= dstSize.y) return;
+	ivec2 s = p * 2;
+	ivec2 m = srcSize - 1;
+	float d = max(max(texelFetch(depthTex, min(s, m), 0).r, texelFetch(depthTex, min(s + ivec2(1, 0), m), 0).r),
+	              max(texelFetch(depthTex, min(s + ivec2(0, 1), m), 0).r, texelFetch(depthTex, min(s + ivec2(1, 1), m), 0).r));
+	// odd source sizes: the last column/row of a level also covers the extra texel
+	if (p.x == dstSize.x - 1 && (srcSize.x & 1) == 1) d = max(d, max(texelFetch(depthTex, min(s + ivec2(2, 0), m), 0).r, texelFetch(depthTex, min(s + ivec2(2, 1), m), 0).r));
+	if (p.y == dstSize.y - 1 && (srcSize.y & 1) == 1) d = max(d, max(texelFetch(depthTex, min(s + ivec2(0, 2), m), 0).r, texelFetch(depthTex, min(s + ivec2(1, 2), m), 0).r));
+	imageStore(dst, p, vec4(d));
+}

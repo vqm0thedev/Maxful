@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "maxful",
+  "version": "${version}",
+  "name": "Maxful",
+  "description": "All-in-one performance mod: culling, block-entity baking, debloat, memory savings and second-GPU compute.",
+  "authors": ["Maxful contributors"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "preLaunch": ["dev.maxful.MaxfulPreLaunch"],
+    "main": ["dev.maxful.Maxful"],
+    "client": ["dev.maxful.client.MaxfulClient"],
+    "modmenu": ["dev.maxful.client.gui.ModMenuIntegration"]
+    
+  },
+  "mixins": [
+    "maxful.mixins.json",
+    { "config": "maxful.client.mixins.json", "environment": "client" }
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  },
+  "suggests": { "modmenu": "*" }
+}

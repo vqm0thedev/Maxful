@@ -1,0 +1,11 @@
+{
+  "debloat": true,
+  "entityCulling": true,
+  "blockEntityCulling": true,
+  "occlusionCulling": false,
+  "entityCullDistance": 96,
+  "blockEntityCullDistance": 64,
+  "blockEntityBaking": true,
+  "memoryDedup": true,
+  "computeBackend": "auto"
+}

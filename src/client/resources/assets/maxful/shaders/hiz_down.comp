@@ -1,0 +1,26 @@
+#version 330 core
+#extension GL_ARB_compute_shader : require
+#extension GL_ARB_shader_image_load_store : require
+#extension GL_ARB_shader_storage_buffer_object : require
+#extension GL_ARB_shading_language_420pack : require
+// Next pyramid level: max of 2x2 texels of the previous level.
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(r32f, binding = 0) uniform readonly image2D src;
+layout(r32f, binding = 1) uniform writeonly image2D dst;
+uniform ivec2 srcSize;
+uniform ivec2 dstSize;
+
+void main() {
+	ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+	if (p.x >= dstSize.x || p.y >= dstSize.y) return;
+	ivec2 s = p * 2;
+	ivec2 m = srcSize - 1;
+	float d = max(max(imageLoad(src, min(s, m)).r, imageLoad(src, min(s + ivec2(1, 0), m)).r),
+	              max(imageLoad(src, min(s + ivec2(0, 1), m)).r, imageLoad(src, min(s + ivec2(1, 1), m)).r));
+	bool edgeX = p.x == dstSize.x - 1 && (srcSize.x & 1) == 1;
+	bool edgeY = p.y == dstSize.y - 1 && (srcSize.y & 1) == 1;
+	if (edgeX) d = max(d, max(imageLoad(src, min(s + ivec2(2, 0), m)).r, imageLoad(src, min(s + ivec2(2, 1), m)).r));
+	if (edgeY) d = max(d, max(imageLoad(src, min(s + ivec2(0, 2), m)).r, imageLoad(src, min(s + ivec2(1, 2), m)).r));
+	if (edgeX && edgeY) d = max(d, imageLoad(src, min(s + ivec2(2, 2), m)).r);
+	imageStore(dst, p, vec4(d));
+}
