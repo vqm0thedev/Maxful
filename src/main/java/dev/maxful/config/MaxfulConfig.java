@@ -25,6 +25,8 @@ public final class MaxfulConfig {
 	public int playerRenderDistance = 0;
 	/** Skip compositing the full-screen outline texture on frames with no entity outline draws. */
 	public boolean skipEmptyOutlineComposite = true;
+	/** Avoid clearing the same world frame twice or clearing an already empty outline target. */
+	public boolean skipRedundantFrameClears = true;
 	/** Raycast-based occlusion test (needs entity/block-entity culling on). */
 	public boolean occlusionCulling = true;
 	public int entityCullDistance = 96;

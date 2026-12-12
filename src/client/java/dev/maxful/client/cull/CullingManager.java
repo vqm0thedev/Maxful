@@ -61,7 +61,7 @@ public final class CullingManager {
 	private long tick;
 	private ClientLevel gridLevel;
 	private ClientLevel seenLevel;
-	private boolean collectEntityCandidates;
+	private boolean collectNextFrame;
 	private boolean collectThisFrame;
 	private long terrainRevision;
 	private long gridRevision = -1; // written by the worker before releasing busy
@@ -71,7 +71,6 @@ public final class CullingManager {
 	// render-thread only
 	private final List<Entity> seenEntities = new ArrayList<>();
 	private final IntOpenHashSet seenEntityIds = new IntOpenHashSet();
-	private final List<BlockEntity> seenBlockEntities = new ArrayList<>();
 	private final LongOpenHashSet seenBlockEntityPos = new LongOpenHashSet();
 
 	// stats (read by bench / control)
@@ -81,8 +80,8 @@ public final class CullingManager {
 	private CullingManager() {}
 
 	public void beginRenderFrame() {
-		collectThisFrame = collectEntityCandidates;
-		collectEntityCandidates = false;
+		collectThisFrame = collectNextFrame;
+		collectNextFrame = false;
 	}
 
 	// ---------- render thread ----------
@@ -127,9 +126,10 @@ public final class CullingManager {
 		if (p.distToCenterSqr(cam) > d * d) return true;
 		if (!c.occlusionCulling) return false;
 		long key = p.asLong();
-		if (seenBlockEntityPos.add(key)) seenBlockEntities.add(be);
+		if (collectThisFrame) seenBlockEntityPos.add(key);
 		Results r = results;
-		return r != null && r.hiddenBlockEntities.contains(key) && current(r, cam.x, cam.y, cam.z);
+		return r != null && !r.hiddenBlockEntities.isEmpty()
+				&& r.hiddenBlockEntities.contains(key) && current(r, cam.x, cam.y, cam.z);
 	}
 
 	private boolean current(Results r, double x, double y, double z) {
@@ -171,11 +171,18 @@ public final class CullingManager {
 			seenLevel = level;
 		}
 		boolean active = level != null && c.occlusionCulling && (c.entityCulling || c.blockEntityCulling);
-		collectEntityCandidates = active && c.entityCulling;
+		var window = mc.getWindow();
+		boolean hidden = window.isIconified() || window.isMinimized();
+		collectNextFrame = active && !hidden;
 		if (!active) {
 			clearSeen();
 			results = null;
 			gridLevel = null;
+			return;
+		}
+		if (hidden) {
+			clearSeen();
+			results = null;
 			return;
 		}
 		if (busy.get()) { clearSeen(); return; } // worker still on the previous job: keep last results
@@ -193,7 +200,7 @@ public final class CullingManager {
 		BlockPos origin = gridOrigin;
 		int ox = origin.getX(), oy = origin.getY(), oz = origin.getZ();
 		int ne = c.entityCulling ? seenEntities.size() : 0;
-		int nb = c.blockEntityCulling ? seenBlockEntities.size() : 0;
+		int nb = c.blockEntityCulling ? seenBlockEntityPos.size() : 0;
 		int n = ne + nb;
 		if (n == 0) {
 			clearSeen();
@@ -213,16 +220,19 @@ public final class CullingManager {
 			entityBounds[i] = bounds;
 			put(boxes, i, bounds, ox, oy, oz);
 		}
-		for (int i = 0; i < nb; i++) {
-			BlockPos p = seenBlockEntities.get(i).getBlockPos();
-			bePos[i] = p.asLong();
-			int o = (ne + i) * 6;
-			boxes[o] = p.getX() - ox;
-			boxes[o + 1] = p.getY() - oy;
-			boxes[o + 2] = p.getZ() - oz;
-			boxes[o + 3] = boxes[o] + 1;
-			boxes[o + 4] = boxes[o + 1] + 1;
-			boxes[o + 5] = boxes[o + 2] + 1;
+		if (nb > 0) {
+			var positions = seenBlockEntityPos.iterator();
+			for (int i = 0; i < nb; i++) {
+				long p = positions.nextLong();
+				bePos[i] = p;
+				int o = (ne + i) * 6;
+				boxes[o] = BlockPos.getX(p) - ox;
+				boxes[o + 1] = BlockPos.getY(p) - oy;
+				boxes[o + 2] = BlockPos.getZ(p) - oz;
+				boxes[o + 3] = boxes[o] + 1;
+				boxes[o + 4] = boxes[o + 1] + 1;
+				boxes[o + 5] = boxes[o + 2] + 1;
+			}
 		}
 		clearSeen();
 
@@ -283,7 +293,7 @@ public final class CullingManager {
 
 	private void clearSeen() {
 		seenEntities.clear(); seenEntityIds.clear();
-		seenBlockEntities.clear(); seenBlockEntityPos.clear();
+		seenBlockEntityPos.clear();
 	}
 
 	private void ensureBackend(String mode, String vendor) {

@@ -210,6 +210,7 @@ public final class MaxfulConfigScreen extends VideoSettingsScreen {
 		slider("playerRenderDistance", "Player render distance", 0, 128, 8, " blocks", "Unlimited",
 				"Limits how far away remote players are drawn. Local, glowing, and camera entities keep their usual behavior.", true);
 		toggle("skipEmptyOutlineComposite", "Skip empty outline pass", "Skips blending the outline texture when no outlines were drawn. Disable if a mod draws directly to the outline texture.", true, false);
+		toggle("skipRedundantFrameClears", "Skip redundant frame clears", "Skips duplicate world and empty outline texture clears. Disable if a renderer mod requires the original clears.", true, false);
 		toggle("occlusionCulling", "Entity occlusion culling", "Checks whether blocks hide entities and block entities. Requires the corresponding culling option.", true, false);
 		String backend = config.computeBackend != null && BACKENDS.contains(config.computeBackend) ? config.computeBackend : "auto";
 		CycleButton<String> compute = CycleButton.<String>builder(value -> Component.literal(switch (value) {

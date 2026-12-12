@@ -10,10 +10,14 @@ public final class FrameClock {
 	private FrameClock() {}
 
 	public static void onFrame() {
+		if (sink == null) return;
 		long now = System.nanoTime();
-		if (last != 0 && sink != null) sink.record(now - last);
+		if (last != 0) sink.record(now - last);
 		last = now;
 	}
 
-	public static void recordInto(FrameStats stats) { sink = stats; }
+	public static void recordInto(FrameStats stats) {
+		sink = stats;
+		last = stats == null ? 0 : System.nanoTime();
+	}
 }

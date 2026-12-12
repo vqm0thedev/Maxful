@@ -1,5 +1,6 @@
 package dev.maxful.client;
 
+import dev.maxful.ClientSessionReport;
 import dev.maxful.client.bench.BenchRunner;
 import dev.maxful.client.control.ControlServer;
 import dev.maxful.client.cull.CullingManager;
@@ -11,6 +12,7 @@ public final class MaxfulClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			ClientSessionReport.clientTick();
 			CullingManager.get().tick(mc);
 			BenchRunner.tick(mc);
 		});

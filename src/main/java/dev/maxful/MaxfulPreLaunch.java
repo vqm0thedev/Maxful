@@ -1,5 +1,7 @@
 package dev.maxful;
 
+import net.fabricmc.api.EnvType;
+import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
 
 /** Runs before Minecraft touches LWJGL. */
@@ -12,5 +14,7 @@ public final class MaxfulPreLaunch implements PreLaunchEntrypoint {
 		if (System.getProperty("org.lwjgl.system.stackSize") == null) {
 			System.setProperty("org.lwjgl.system.stackSize", String.valueOf(LWJGL_STACK_KB));
 		}
+		FabricLoader loader = FabricLoader.getInstance();
+		if (loader.getEnvironmentType() == EnvType.CLIENT) ClientSessionReport.start(loader.getGameDir());
 	}
 }

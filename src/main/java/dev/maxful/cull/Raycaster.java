@@ -13,7 +13,12 @@ public final class Raycaster {
 
 	/** @param box minX,minY,minZ,maxX,maxY,maxZ (world). True if any sample point is reachable. */
 	public static boolean visible(OccupancyGrid g, float camX, float camY, float camZ, float[] box) {
-		return visibleLocal(g, camX - g.originX(), camY - g.originY(), camZ - g.originZ(), box, 0,
+		return visible(g, camX, camY, camZ, box, 0);
+	}
+
+	/** Tests a six-float box starting at {@code offset} in a packed array. */
+	public static boolean visible(OccupancyGrid g, float camX, float camY, float camZ, float[] boxes, int offset) {
+		return visibleLocal(g, camX - g.originX(), camY - g.originY(), camZ - g.originZ(), boxes, offset,
 				g.originX(), g.originY(), g.originZ());
 	}
 

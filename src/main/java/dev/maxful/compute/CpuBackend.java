@@ -9,7 +9,7 @@ import java.util.stream.IntStream;
 
 /** Runs on CPU worker threads (own pool so it never competes with the common pool used by chunk loading). */
 public final class CpuBackend implements ComputeBackend {
-	private static final int CHUNK = 64;
+	private static final int CHUNK = Long.SIZE;
 	private final ForkJoinPool pool;
 	private final int threads;
 
@@ -23,28 +23,25 @@ public final class CpuBackend implements ComputeBackend {
 
 	@Override
 	public BitSet cull(OccupancyGrid g, float[] cam, float[] boxes, int count) {
-		BitSet out = new BitSet(count);
 		if (pool == null || count < CHUNK * 2) {
-			cullRange(g, cam, boxes, 0, count, out);
+			BitSet out = new BitSet(count);
+			for (int i = 0; i < count; i++) {
+				if (Raycaster.visible(g, cam[0], cam[1], cam[2], boxes, i * 6)) out.set(i);
+			}
 			return out;
 		}
 		int chunks = (count + CHUNK - 1) / CHUNK;
-		BitSet[] parts = new BitSet[chunks];
+		long[] words = new long[chunks];
 		pool.submit(() -> IntStream.range(0, chunks).parallel().forEach(c -> {
-			BitSet p = new BitSet();
-			cullRange(g, cam, boxes, c * CHUNK, Math.min(count, (c + 1) * CHUNK), p);
-			parts[c] = p;
+			int first = c * CHUNK;
+			int end = Math.min(count, first + CHUNK);
+			long word = 0;
+			for (int i = first; i < end; i++) {
+				if (Raycaster.visible(g, cam[0], cam[1], cam[2], boxes, i * 6)) word |= 1L << (i - first);
+			}
+			words[c] = word;
 		})).join();
-		for (BitSet p : parts) out.or(p);
-		return out;
-	}
-
-	private static void cullRange(OccupancyGrid g, float[] cam, float[] boxes, int from, int to, BitSet out) {
-		float[] box = new float[6];
-		for (int i = from; i < to; i++) {
-			System.arraycopy(boxes, i * 6, box, 0, 6);
-			if (Raycaster.visible(g, cam[0], cam[1], cam[2], box)) out.set(i);
-		}
+		return BitSet.valueOf(words);
 	}
 
 	@Override

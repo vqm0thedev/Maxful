@@ -44,11 +44,12 @@ public final class VulkanBackend implements ComputeBackend {
 	private static final int LOCAL_SIZE = 64;
 
 	private final VkInstance instance;
-	private final VkDevice device;
+	private VkDevice device;
 	private final VkQueue queue;
 	private final DeviceInfo info;
 	private final int hostMemType;
-	private final long commandPool, descLayout, pipelineLayout, pipeline, descPool, descSet, fence;
+	private final long descSet;
+	private long commandPool, descLayout, pipelineLayout, pipeline, descPool, fence;
 	private final VkCommandBuffer cmd;
 	private Buffer gridBuf, boxBuf, outBuf;
 	private OccupancyGrid uploadedGrid;
@@ -109,7 +110,6 @@ public final class VulkanBackend implements ComputeBackend {
 				if (score > bestScore) { bestScore = score; chosen = pd; chosenInfo = d; }
 			}
 			if (chosen == null || bestScore < 0) {
-				vkDestroyInstance(instance, null);
 				throw new IllegalStateException("no suitable Vulkan compute device");
 			}
 			info = chosenInfo;
@@ -152,12 +152,15 @@ public final class VulkanBackend implements ComputeBackend {
 				MemoryUtil.memFree(spv);
 			}
 			long module = lp.get(0);
-			VkComputePipelineCreateInfo.Buffer pci = VkComputePipelineCreateInfo.calloc(1, s).sType$Default()
-					.layout(pipelineLayout);
-			pci.get(0).stage().sType$Default().stage(VK_SHADER_STAGE_COMPUTE_BIT).module(module).pName(s.UTF8("main"));
-			check(vkCreateComputePipelines(device, VK_NULL_HANDLE, pci, null, lp), "pipeline");
-			pipeline = lp.get(0);
-			vkDestroyShaderModule(device, module, null);
+			try {
+				VkComputePipelineCreateInfo.Buffer pci = VkComputePipelineCreateInfo.calloc(1, s).sType$Default()
+						.layout(pipelineLayout);
+				pci.get(0).stage().sType$Default().stage(VK_SHADER_STAGE_COMPUTE_BIT).module(module).pName(s.UTF8("main"));
+				check(vkCreateComputePipelines(device, VK_NULL_HANDLE, pci, null, lp), "pipeline");
+				pipeline = lp.get(0);
+			} finally {
+				vkDestroyShaderModule(device, module, null);
+			}
 
 			VkDescriptorPoolSize.Buffer sizes = VkDescriptorPoolSize.calloc(1, s)
 					.type(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER).descriptorCount(3);
@@ -173,6 +176,9 @@ public final class VulkanBackend implements ComputeBackend {
 			cmd = new VkCommandBuffer(pp.get(0), device);
 			check(vkCreateFence(device, VkFenceCreateInfo.calloc(s).sType$Default(), null, lp), "fence");
 			fence = lp.get(0);
+		} catch (IOException | RuntimeException | Error failure) {
+			close();
+			throw failure;
 		}
 	}
 
@@ -231,7 +237,7 @@ public final class VulkanBackend implements ComputeBackend {
 					.putInt(16, g.originX()).putInt(20, g.originY()).putInt(24, g.originZ()).putInt(28, 0)
 					.putInt(32, g.size()).putInt(36, count);
 
-			vkResetCommandBuffer(cmd, 0);
+			check(vkResetCommandBuffer(cmd, 0), "resetCommandBuffer");
 			check(vkBeginCommandBuffer(cmd, VkCommandBufferBeginInfo.calloc(s).sType$Default()
 					.flags(VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT)), "begin");
 			vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline);
@@ -308,15 +314,17 @@ public final class VulkanBackend implements ComputeBackend {
 	public synchronized void close() {
 		if (closed) return;
 		closed = true;
-		vkDeviceWaitIdle(device);
-		for (Buffer b : new Buffer[]{gridBuf, boxBuf, outBuf}) if (b != null) free(b);
-		vkDestroyFence(device, fence, null);
-		vkDestroyDescriptorPool(device, descPool, null);
-		vkDestroyPipeline(device, pipeline, null);
-		vkDestroyPipelineLayout(device, pipelineLayout, null);
-		vkDestroyDescriptorSetLayout(device, descLayout, null);
-		vkDestroyCommandPool(device, commandPool, null);
-		vkDestroyDevice(device, null);
+		if (device != null) {
+			if (fence != VK_NULL_HANDLE) vkDeviceWaitIdle(device);
+			for (Buffer b : new Buffer[]{gridBuf, boxBuf, outBuf}) if (b != null) free(b);
+			if (fence != VK_NULL_HANDLE) vkDestroyFence(device, fence, null);
+			if (descPool != VK_NULL_HANDLE) vkDestroyDescriptorPool(device, descPool, null);
+			if (pipeline != VK_NULL_HANDLE) vkDestroyPipeline(device, pipeline, null);
+			if (pipelineLayout != VK_NULL_HANDLE) vkDestroyPipelineLayout(device, pipelineLayout, null);
+			if (descLayout != VK_NULL_HANDLE) vkDestroyDescriptorSetLayout(device, descLayout, null);
+			if (commandPool != VK_NULL_HANDLE) vkDestroyCommandPool(device, commandPool, null);
+			vkDestroyDevice(device, null);
+		}
 		vkDestroyInstance(instance, null);
 	}
 

@@ -25,6 +25,7 @@
     "bake.ChestLidControllerAccessor",
     "memory.BakedQuadMixin",
     "gl.GlDeviceMixin",
+    "gl.RenderSystemMixin",
     "MinecraftPhasesMixin",
     "gl.SectionRenderDispatcherAccessor",
     "gl.LevelRendererUploadMixin",

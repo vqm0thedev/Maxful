@@ -12,6 +12,7 @@ if its main framebuffer differs from the requested resolution.
 ```bash
 export BENCH_RUN_DIR=run/perf-1440 BENCH_WINDOW=2560x1440 MIN_FPS=300
 BENCH_VIEW=minecraft:overworld,2310,190,-1190,180,8 ./bench.sh all 30
+BENCH_VIEW=minecraft:overworld,15.5,-27,27.5,90,0 ./bench.sh all 30
 BENCH_VIEW=minecraft:the_nether,-64,64,256,180,0 ./bench.sh all 30
 BENCH_VIEW=minecraft:the_end,75,75,0,90,0 ./bench.sh all 30
 ```
@@ -54,3 +55,32 @@ Frame rates varied between runs, and the 300 FPS threshold remains unmet.
 
 To repeat the disabled run, create a config containing `{"skipEmptyOutlineComposite":false}` and
 pass its path as the third argument to `./bench.sh`.
+
+## Redundant framebuffer clears
+
+Maxful skips the initial framebuffer clear when the normal world frame will clear both attachments
+again. The outline target can also reuse its cleared color and depth textures while the target stays
+empty. The **Skip redundant frame clears** setting controls both changes.
+
+The December 12 comparison used Sodium 0.8.14 and an RTX 2050 at native 2560×1440, with 12 chunks,
+RGSS, and the same view in each pair. The benchmark held time and weather fixed, and used two
+12-second samples per setting in the same client session. The surface and Nether views ran off/on/on/off.
+The cave and End views used the reverse order.
+
+| Scene | Average FPS off | Average FPS on | 1% low off | 1% low on |
+|---|---:|---:|---:|---:|
+| Overworld mountain and forest | 143.9 | 225.4 | 60.9 | 83.6 |
+| Overworld deepslate cave | 208.5 | 193.5 | 75.6 | 69.3 |
+| Nether basalt cavern | 166.2 | 230.1 | 59.4 | 75.1 |
+| End island and obsidian towers | 161.9 | 162.6 | 32.3 | 53.4 |
+
+Buffer-swap time varied widely. The first run after entering a scene was the slowest in the surface,
+cave, and Nether comparisons. The paired averages include those runs and did not reach 300 FPS.
+The surface render phase averaged 3.00 ms off and 2.57 ms on across the two run medians. In the cave it
+averaged 2.84 ms off and 2.15 ms on, while longer buffer swaps lowered the enabled FPS average.
+A separate pair with the cave already loaded measured 162.9 → 190.7 average FPS and 36.4 → 48.2 FPS
+for the 1% low. The cave results varied between sessions. A live test in the cave also verified that
+a glowing entity's outline appeared and cleared after the entity was removed.
+
+To repeat with the optimization disabled, pass a config containing `{"skipRedundantFrameClears":false}`
+as the third argument to `./bench.sh`.

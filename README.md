@@ -53,6 +53,14 @@ chunk memory arena are experimental and off by default.
 Maxful stores its options in `config/maxful.json`. Benchmarks include the hardware, test conditions, and
 frame-time measurements. [Benchmark results](docs/bench-2026-11-29.md)
 
+## Crash diagnostics
+
+If the client exits before completing shutdown, the next launch of the same instance saves the last
+Maxful session snapshot to `crash-reports/maxful-interrupted-*.txt`. It records the last client tick,
+minimized state, Java version, and heap usage. For a stack trace or the cause of the exit, check any
+Minecraft crash report, the launcher output, the previous log under `logs/`, and any JVM fatal-error
+log (`hs_err_pid*.log`). A forced close can also produce a session snapshot.
+
 ## Multiplayer privacy and latency
 
 The sign editor keeps literal text and explicit fallback text from multiplayer servers. This prevents
