@@ -7,6 +7,10 @@ import java.util.List;
 
 /** All Maxful options. Public fields so Gson and the config screen can reach them directly. */
 public final class MaxfulConfig {
+	public float motionBlurStrength = 0.3f;
+	public boolean styledMenus = true;
+	public boolean menuMotion = true;
+	public boolean floatingMenus = true;
 	/** Skip telemetry work and background Realms notification checks. */
 	public boolean debloat = true;
 	/** Reuse the terrain layer list and model-view matrix when building chunk draws. */
@@ -59,6 +63,7 @@ public final class MaxfulConfig {
 				try { f.setBoolean(this, false); } catch (IllegalAccessException e) { throw new IllegalStateException(e); }
 			}
 		}
+		motionBlurStrength = 0;
 		computeBackend = "cpu";
 		uploadBudgetMicros = 0; // non-boolean features need their own "off" value
 		uploadBudgetKB = 0;
@@ -74,6 +79,10 @@ public final class MaxfulConfig {
 			if (f.getType() == boolean.class) {
 				if (!value.equalsIgnoreCase("true") && !value.equalsIgnoreCase("false")) return false;
 				f.setBoolean(this, Boolean.parseBoolean(value));
+			} else if (f.getType() == float.class) {
+				float amount = Float.parseFloat(value);
+				if (!Float.isFinite(amount) || amount < 0 || amount > 1) return false;
+				f.setFloat(this, amount);
 			} else if (f.getType() == int.class) {
 				f.setInt(this, Integer.parseInt(value));
 			} else if (f.getType() == String.class) {

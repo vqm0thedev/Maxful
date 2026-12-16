@@ -1,0 +1,7 @@
+{
+  "maxful.session.title": "Minecraft session expired",
+  "maxful.session.description": "Sign in again with Microsoft, then join your server from the multiplayer screen.",
+  "maxful.session.install_description": "Install Auth Me to sign in again from Minecraft. You can also refresh your account in your launcher.",
+  "maxful.session.sign_in": "Sign in with Microsoft",
+  "maxful.session.get_provider": "Get Auth Me"
+}

@@ -6,6 +6,14 @@ base { archivesName = 'maxful' }
 
 repositories {
 	maven { name = 'Terraformers'; url = 'https://maven.terraformersmc.com/' }
+	maven {
+		name = 'Modrinth'
+		url = 'https://api.modrinth.com/maven'
+		content {
+			includeModule 'maven.modrinth', 'auth-me'
+			includeModule 'maven.modrinth', 'reimagined-intro'
+		}
+	}
 }
 
 loom {
@@ -24,6 +32,7 @@ loom {
 			property 'maxful.bench', project.findProperty('benchSeconds') ?: '60'
 			property 'maxful.profile', project.findProperty('profile') ?: 'all'
 			if (project.findProperty('benchShots')) property 'maxful.benchShots', 'true'
+			if (project.findProperty('benchRecording') == 'true') property 'maxful.benchRecording', 'true'
 			if (project.findProperty('benchPath')) property 'maxful.benchPath', project.findProperty('benchPath')
 			if (project.findProperty('benchView')) property 'maxful.benchView', project.findProperty('benchView')
 			if (project.findProperty('benchServer')) property 'maxful.benchServer', project.findProperty('benchServer')
@@ -50,6 +59,10 @@ dependencies {
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 	modCompileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
 	modLocalRuntime "com.terraformersmc:modmenu:${project.modmenu_version}"
+	modLocalRuntime 'maven.modrinth:auth-me:fmliMC7y'
+	include 'maven.modrinth:auth-me:fmliMC7y'
+	modLocalRuntime 'maven.modrinth:reimagined-intro:ot64jWoj'
+	include 'maven.modrinth:reimagined-intro:ot64jWoj'
 
 	// Vulkan compute for the secondary GPU. Pure Java on Linux/Windows; same LWJGL version Minecraft ships.
 	implementation "org.lwjgl:lwjgl-vulkan:3.3.3"

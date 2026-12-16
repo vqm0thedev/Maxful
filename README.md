@@ -6,14 +6,39 @@ Minecraft’s graphics controls and Maxful’s optimizations together.
 
 ## Install
 
-1. Set up Minecraft 1.21.11 with Fabric Loader 0.20 or newer, Fabric API for 1.21.11, and Java 21 or newer.
+1. Set up Minecraft 1.21.11 with Fabric Loader 0.20 or newer, Fabric API and [Resourceful Config](https://modrinth.com/mod/resourceful-config) for 1.21.11, and Java 21 or newer.
 2. Download the latest `maxful-<version>.jar` and put it in the instance’s `mods` folder. [Latest GitHub release](https://github.com/vqm0thedev/Maxful/releases/latest)
-3. Open **Options → Video Settings**. If you have Mod Menu installed, **Mod Menu → Maxful → Configure** opens the same screen.
+3. Open **Options → Video Settings**. **Mod Menu → Maxful → Configure** and **OneConfig → Maxful** also open the Maxful editor when those menus are installed.
 
 **General** and **Quality** contain settings such as render distance, simulation distance, frame rate,
 particles, and texture filtering. **Chunks**, **Performance**, and **Advanced** contain Maxful’s chunk,
-culling, and startup controls. When Sodium is installed, **Sodium Settings…** opens its own options from
-the Video Settings screen.
+culling, and startup controls. Use the search field to find a setting across all sections.
+
+## Motion blur and recording
+
+Open **Video Settings → Quality → Motion blur** to adjust the strength from 0 to 1.
+The default is **0.3**. Set it to **0** to disable the effect. Moving and turning
+the camera blurs the world according to speed and depth. The HUD stays sharp.
+The effect uses OpenGL 4.5 and skips Iris and Canvas installations.
+
+**Performance → Recording preset → Apply** reduces render and simulation distances
+and several graphics settings while keeping the current resolution. The
+[RTX 2050 recording tests](docs/obs-1440p.md) predate motion blur.
+
+## Startup and menus
+
+Maxful includes NoobTrieu's [Reimagined Intro 4.0.0 for Fabric 1.21.11](https://modrinth.com/mod/reimagined-intro/version/ot64jWoj).
+The title buttons sit in the center and turn toward the pointer as it moves to either side. The
+multiplayer and world selection screens tilt their controls with the panel. Mouse input follows the
+tilt. **Advanced** has controls for the floating menus, menu motion, and rounded buttons. FancyMenu
+takes precedence on the title screen.
+
+## Expired sessions
+
+When Minecraft’s session service rejects the current session during a multiplayer join, Maxful opens
+a recovery screen. Select **Sign in with Microsoft** to reauthenticate in-game using the included
+[Auth Me](https://modrinth.com/mod/auth-me) integration. After sign-in, join the server again from the
+multiplayer screen.
 
 ## How two-GPU culling works
 

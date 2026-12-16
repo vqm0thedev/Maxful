@@ -5,6 +5,11 @@
   "name": "Maxful",
   "description": "All-in-one performance mod: culling, block-entity baking, debloat, memory savings and second-GPU compute.",
   "authors": ["Maxful contributors"],
+  "icon": "assets/maxful/icon.png",
+  "contact": {
+    "sources": "https://github.com/vqm0thedev/Maxful",
+    "issues": "https://github.com/vqm0thedev/Maxful/issues"
+  },
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
@@ -12,7 +17,6 @@
     "main": ["dev.maxful.Maxful"],
     "client": ["dev.maxful.client.MaxfulClient"],
     "modmenu": ["dev.maxful.client.gui.ModMenuIntegration"]
-    
   },
   "mixins": [
     "maxful.mixins.json",
@@ -24,5 +28,5 @@
     "java": ">=21",
     "fabric-api": "*"
   },
-  "suggests": { "modmenu": "*" }
+  "suggests": { "modmenu": "*", "oneconfig": "*" }
 }

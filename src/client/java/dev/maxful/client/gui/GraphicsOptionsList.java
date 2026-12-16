@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.MultiLineTextWidget;
 import net.minecraft.client.gui.components.OptionsList;
 import net.minecraft.client.gui.components.ResettableOptionWidget;
@@ -21,6 +22,7 @@ import java.util.Optional;
 
 /** Scrollable option rows that retain Minecraft's option bindings and keyboard navigation. */
 final class GraphicsOptionsList extends OptionsList {
+	private static final int ROW_HEIGHT = 18;
 	private final Map<OptionInstance<?>, AbstractWidget> controls = new LinkedHashMap<>();
 	private String filter = "";
 
@@ -41,15 +43,19 @@ final class GraphicsOptionsList extends OptionsList {
 	}
 
 	void addOption(OptionInstance<?> option) {
-		if (!controls.containsKey(option) && matches(option.toString())) {
+		String label = option.toString();
+		if (!controls.containsKey(option) && matches(label)) {
 			AbstractWidget control = option.createButton(minecraft.options, 0, 0, controlWidth());
 			controls.put(option, control);
-			addEntry(new Row(control, true), 24);
+			addRow(control, label);
 		}
 	}
 
 	void addRow(AbstractWidget control, String label) {
-		if (matches(label)) addEntry(new Row(control, true), 24);
+		if (!matches(label)) return;
+		int width = controlWidth();
+		control.setSize(control instanceof AbstractSliderButton ? Math.min(110, width / 3) : width, ROW_HEIGHT);
+		addEntry(new Row(control, label, width), ROW_HEIGHT);
 	}
 
 	@Override
@@ -59,7 +65,7 @@ final class GraphicsOptionsList extends OptionsList {
 
 	void addText(Component text) {
 		MultiLineTextWidget widget = new MultiLineTextWidget(text, minecraft.font).setMaxWidth(controlWidth() - 8);
-		addEntry(new Row(widget, false), widget.getHeight() + 12);
+		addEntry(new Row(widget, null, controlWidth()), widget.getHeight() + 12);
 	}
 
 	private boolean matches(String label) {
@@ -104,44 +110,47 @@ final class GraphicsOptionsList extends OptionsList {
 
 	@Override
 	protected void renderListBackground(GuiGraphics graphics) {
-		graphics.fill(getX(), getY(), getRight(), getBottom(), 0xCC17191B);
+		graphics.fill(getX(), getY(), getRight(), getBottom(), SettingsWidgets.PANEL);
 	}
 
 	@Override
 	protected void renderListSeparators(GuiGraphics graphics) {
-		graphics.fill(getX(), getY(), getRight(), getY() + 1, 0xAA555B5F);
-		graphics.fill(getX(), getBottom() - 1, getRight(), getBottom(), 0xAA555B5F);
+		graphics.fill(getX(), getY(), getRight(), getY() + 1, SettingsWidgets.LINE);
+		graphics.fill(getX(), getBottom() - 1, getRight(), getBottom(), SettingsWidgets.LINE);
 	}
 
 	private static final class Row extends AbstractEntry {
 		private final AbstractWidget control;
-		private final boolean interactive;
+		private final @Nullable String label;
+		private final int width;
 
-		Row(AbstractWidget control, boolean interactive) {
+		Row(AbstractWidget control, @Nullable String label, int width) {
 			this.control = control;
-			this.interactive = interactive;
+			this.label = label;
+			this.width = width;
 		}
 
 		@Override
 		public void setX(int x) {
 			super.setX(x);
-			control.setX(getContentX());
+			control.setX(control instanceof AbstractSliderButton ? getContentX() + width - control.getWidth() - 8 : getContentX());
 		}
 
 		@Override
 		public void setY(int y) {
 			super.setY(y);
-			control.setY(getContentY() + (interactive ? 0 : 4));
+			control.setY(getContentY() + (label == null ? 4 : 0));
 		}
 
 		@Override
 		public void renderContent(GuiGraphics graphics, int mouseX, int mouseY, boolean hovered, float partialTick) {
-			control.render(graphics, mouseX, mouseY, partialTick);
+			if (label == null) control.render(graphics, mouseX, mouseY, partialTick);
+			else SettingsWidgets.renderRow(control, label, getContentX(), width, hovered, graphics, mouseX, mouseY, partialTick);
 		}
 
 		@Override
 		public List<? extends GuiEventListener> children() {
-			return interactive ? List.of(control) : List.of();
+			return label != null ? List.of(control) : List.of();
 		}
 
 		@Override

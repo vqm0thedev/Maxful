@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.Monitor;
 import com.mojang.blaze3d.platform.VideoMode;
 import com.mojang.blaze3d.platform.Window;
 import dev.maxful.Maxful;
+import dev.maxful.client.RecordingPreset;
 import dev.maxful.config.MaxfulConfig;
 import dev.maxful.jvm.JvmAdvisor;
 import net.minecraft.client.Minecraft;
@@ -17,15 +18,16 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.VideoSettingsScreen;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.function.Supplier;
 
 public final class MaxfulConfigScreen extends VideoSettingsScreen {
 	private enum Page {
@@ -39,28 +41,26 @@ public final class MaxfulConfigScreen extends VideoSettingsScreen {
 	}
 
 	private static final List<String> BACKENDS = List.of("auto", "cpu", "secondary", "primary");
-	private static final int BUTTON_HEIGHT = 20;
-	private static final int GAP = 5;
-	private static final int ACCENT = 0xFFA6E38A;
+	private static final Identifier BRAND = Identifier.fromNamespaceAndPath("maxful", "textures/gui/brand.png");
+	private static final int BUTTON_HEIGHT = 22;
+	private static final int GAP = 6;
 
 	private final MaxfulConfig config = Maxful.config();
 	private final boolean sodium = Maxful.isLoaded("sodium");
-	private final @Nullable Supplier<Screen> previousVideoSettings;
 	private final EnumMap<Page, MenuButton> tabs = new EnumMap<>(Page.class);
 	private Page page = Page.GENERAL;
 	private String query = "";
 	private EditBox search;
 	private GraphicsOptionsList settings;
+	private int panelLeft;
+	private int panelRight;
+	private int navigationWidth;
+	private boolean sidebar;
 	private boolean configChanged;
 	private boolean rebuildChunks;
 
-	public MaxfulConfigScreen(Screen parent) {
-		this(parent, null);
-	}
-
-	public MaxfulConfigScreen(Screen parent, @Nullable Supplier<Screen> previousVideoSettings) {
+	public MaxfulConfigScreen(@Nullable Screen parent) {
 		super(parent, Minecraft.getInstance(), Minecraft.getInstance().options);
-		this.previousVideoSettings = previousVideoSettings;
 	}
 
 	@Override
@@ -71,15 +71,20 @@ public final class MaxfulConfigScreen extends VideoSettingsScreen {
 	@Override
 	protected void init() {
 		tabs.clear();
-		int panelWidth = Math.min(width - 20, 700);
-		int left = (width - panelWidth) / 2;
-		boolean sidebar = panelWidth >= 400 && height >= 200;
-		int navigationWidth = sidebar ? 116 : panelWidth;
-		int tabsY = 54;
-		int tabWidth = sidebar ? navigationWidth : (navigationWidth - GAP * (Page.values().length - 1)) / Page.values().length;
+		int panelWidth = Math.min(width - 24, 900);
+		panelLeft = (width - panelWidth) / 2;
+		panelRight = panelLeft + panelWidth;
+		sidebar = panelWidth >= 396 && height >= 190;
+		navigationWidth = sidebar ? 120 : panelWidth;
+		int listX = sidebar ? panelLeft + navigationWidth + 8 : panelLeft;
+		int listWidth = panelRight - listX;
+		int tabsY = sidebar ? 78 : 61;
+		int tabWidth = sidebar ? navigationWidth : (navigationWidth - 2 * (Page.values().length - 1)) / Page.values().length;
 
-		search = addRenderableWidget(new EditBox(font, left, 29, navigationWidth, BUTTON_HEIGHT, Component.literal("Search options")));
-		search.setHint(Component.literal("Search options"));
+		search = addRenderableWidget(new EditBox(font, listX + 8, 21, listWidth - 16, 16, Component.literal("Search options")));
+		search.setBordered(false);
+		search.setTextShadow(false);
+		search.setHint(Component.literal("Search options…").withStyle(style -> style.withColor(0xB7B7B7).withItalic(false)));
 		search.setMaxLength(80);
 		search.setValue(query);
 		search.setResponder(value -> {
@@ -89,29 +94,19 @@ public final class MaxfulConfigScreen extends VideoSettingsScreen {
 
 		int i = 0;
 		for (Page target : Page.values()) {
-			int x = sidebar ? left : left + i * (tabWidth + GAP);
-			int y = sidebar ? tabsY + i * (BUTTON_HEIGHT + GAP) : tabsY;
-			tabs.put(target, addRenderableWidget(new MenuButton(x, y, tabWidth, target.label, () -> selectPage(target))));
+			int x = sidebar ? panelLeft : panelLeft + i * (tabWidth + 2);
+			int y = sidebar ? tabsY + i * (BUTTON_HEIGHT + 2) : tabsY;
+			tabs.put(target, addRenderableWidget(new MenuButton(x, y, tabWidth, target.label, false, () -> selectPage(target))));
 			i++;
 		}
 
-		int listX = sidebar ? left + navigationWidth + 2 * GAP : left;
-		int listY = sidebar ? 27 : tabsY + BUTTON_HEIGHT + GAP;
-		int listWidth = left + panelWidth - listX;
-		settings = addRenderableWidget(new GraphicsOptionsList(minecraft, this, listX, listY, listWidth, Math.max(1, height - listY - 34)));
+		int listY = sidebar ? 55 : tabsY + BUTTON_HEIGHT + GAP;
+		settings = addRenderableWidget(new GraphicsOptionsList(minecraft, this, listX, listY, listWidth, Math.max(1, height - listY - 40)));
 		list = settings;
 		addOptions();
 		refreshTabs();
 
-		int footerY = height - 27;
-		addRenderableWidget(new MenuButton(left + panelWidth - 84, footerY, 84, CommonComponents.GUI_DONE, this::onClose));
-		if (previousVideoSettings != null) {
-			addRenderableWidget(new MenuButton(left, footerY, 122, Component.literal("Sodium Settings…"), () -> {
-				settings.applyUnsavedChanges();
-				minecraft.getWindow().changeFullscreenVideoMode();
-				minecraft.setScreen(previousVideoSettings.get());
-			}));
-		}
+		addRenderableWidget(new MenuButton(panelRight - 94, height - 34, 94, CommonComponents.GUI_DONE, true, this::onClose));
 	}
 
 	@Override
@@ -152,9 +147,10 @@ public final class MaxfulConfigScreen extends VideoSettingsScreen {
 				case GENERAL -> {
 					addVanilla(options.renderDistance(), options.simulationDistance(), options.guiScale(),
 							options.fullscreen(), fullscreenResolution(), options.enableVsync(),
-							options.framerateLimit(), options.inactivityFpsLimit(), options.gamma());
+							options.framerateLimit(), options.inactivityFpsLimit(), options.gamma(), options.bobView());
 				}
 				case QUALITY -> {
+					addMotionBlur();
 					addVanilla(options.graphicsPreset(), options.ambientOcclusion(), options.cloudStatus(),
 							options.cloudRange(), options.cutoutLeaves(), options.improvedTransparency(),
 							options.particles(), options.weatherRadius(), options.biomeBlendRadius(),
@@ -165,6 +161,9 @@ public final class MaxfulConfigScreen extends VideoSettingsScreen {
 				case CHUNKS -> addChunkOptions();
 				case PERFORMANCE -> addPerformanceOptions();
 				case ADVANCED -> {
+					toggle("styledMenus", "Rounded menu buttons", "Uses translucent Maxful buttons on the title, multiplayer, and world selection screens.", true, false);
+					toggle("menuMotion", "Menu animations", "Animates menu buttons and lets floating menus tilt with the pointer.", true, false);
+					toggle("floatingMenus", "Floating menus", "Tilts the title buttons and the multiplayer and world selection panels.", true, false);
 					toggle("memoryDedup", "Model memory deduplication", "Shares identical model data when resources load.", true, false);
 					toggle("directAtlasUpload", "Batched texture atlas uploads", "Uploads static atlas textures together when resource packs load.", true, false);
 					toggle("debloat", "Debloat", "Skips telemetry and background Realms notifications. Restart to apply startup changes.", true, false);
@@ -177,6 +176,30 @@ public final class MaxfulConfigScreen extends VideoSettingsScreen {
 		if (settings.children().isEmpty()) {
 			settings.addText(Component.literal("No matching options"));
 		}
+	}
+
+	private void addMotionBlur() {
+		String label = "Motion blur";
+		AbstractSliderButton slider = new AbstractSliderButton(0, 0, settings.controlWidth(), BUTTON_HEIGHT,
+				Component.empty(), config.motionBlurStrength) {
+			{ updateMessage(); }
+
+			private float strength() {
+				return Math.round(value * 100) / 100f;
+			}
+
+			@Override protected void updateMessage() {
+				setMessage(Options.genericValueLabel(Component.literal(label),
+						Component.literal(strength() == 0 ? "Off" : Float.toString(strength()))));
+			}
+
+			@Override protected void applyValue() {
+				setConfig("motionBlurStrength", Float.toString(strength()), false);
+			}
+		};
+		slider.setTooltip(Tooltip.create(Component.literal(
+				"Blur follows camera movement and turning speed. Set to 0 to disable. Default 0.3. Requires OpenGL 4.5 without Iris or Canvas.")));
+		settings.addRow(slider, label);
 	}
 
 	private void addChunkOptions() {
@@ -197,6 +220,14 @@ public final class MaxfulConfigScreen extends VideoSettingsScreen {
 	}
 
 	private void addPerformanceOptions() {
+		Button recording = Button.builder(Component.literal("Apply"), button -> {
+			settings.applyUnsavedChanges();
+			RecordingPreset.apply(options);
+			refreshOptions();
+		}).build();
+		recording.setTooltip(Tooltip.create(Component.literal(
+				"Sets render distance to 8 and simulation to 5. Reduces particles, disables clouds, entity shadows, texture filtering and VSync, and uncaps FPS. Keeps your resolution.")));
+		settings.addRow(recording, "Recording preset");
 		toggle("entityCulling", "Entity culling", "Skips entities that are too far away or hidden behind blocks.", true, false);
 		slider("entityCullDistance", "Entity cull distance", 16, 256, 1, " blocks", "",
 				"Sets Maxful’s distance limit for rendering entities.", true);
@@ -302,9 +333,22 @@ public final class MaxfulConfigScreen extends VideoSettingsScreen {
 	}
 
 	@Override
-	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-		super.render(graphics, mouseX, mouseY, partialTick);
-		graphics.drawCenteredString(font, getTitle(), width / 2, 12, 0xFFFFFFFF);
+	public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+		if (minecraft.level == null) super.renderBackground(graphics, mouseX, mouseY, partialTick);
+		else graphics.fill(0, 0, width, height, 0x47000000);
+		if (sidebar) {
+			graphics.blit(RenderPipelines.GUI_TEXTURED, BRAND, panelLeft, 12, 0, 0, navigationWidth, 60,
+					420, 215, 420, 215);
+		} else {
+			graphics.blit(RenderPipelines.GUI_TEXTURED, BRAND, panelLeft, 40, 0, 58, 68, 16, 420, 99, 420, 215);
+		}
+		int searchLeft = search.getX() - 8;
+		graphics.fill(searchLeft, 12, panelRight, 40, SettingsWidgets.PANEL);
+		graphics.fill(searchLeft, 39, panelRight, 40, search.isFocused() ? SettingsWidgets.ACCENT : SettingsWidgets.LINE);
+		if (!query.isBlank()) {
+			graphics.drawString(font, Component.literal("Search results"),
+				sidebar ? searchLeft + 1 : panelLeft + 76, sidebar ? 43 : 48, SettingsWidgets.MUTED, false);
+		}
 	}
 
 	@Override
@@ -320,19 +364,17 @@ public final class MaxfulConfigScreen extends VideoSettingsScreen {
 
 	private final class MenuButton extends Button {
 		private boolean selected;
+		private final boolean primary;
 
-		MenuButton(int x, int y, int width, Component label, Runnable action) {
+		MenuButton(int x, int y, int width, Component label, boolean primary, Runnable action) {
 			super(x, y, width, BUTTON_HEIGHT, label, button -> action.run(), DEFAULT_NARRATION);
+			this.primary = primary;
+			if (font.width(label) > width - 8) setTooltip(Tooltip.create(label));
 		}
 
 		@Override
 		protected void renderContents(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-			int background = isHoveredOrFocused() ? 0xED45494C : 0xDE26292C;
-			graphics.fill(getX(), getY(), getRight(), getBottom(), background);
-			if (selected) {
-				graphics.fill(getX(), getBottom() - 2, getRight(), getBottom(), ACCENT);
-			}
-			renderDefaultLabel(graphics.textRendererForWidget(this, GuiGraphics.HoveredTextEffects.NONE));
+			MenuAppearance.drawButton(this, graphics, primary, selected, sidebar && !primary);
 		}
 	}
 }

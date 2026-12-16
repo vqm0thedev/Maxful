@@ -6,6 +6,7 @@
 #   SHOTS=1    save a screenshot at 8, 16 and 24 s to run/screenshots/
 #   SERVER=127.0.0.1:25579  join a dedicated benchmark server with creative flight
 #   MIN_FPS=300  fail if average FPS falls below this threshold
+#   BENCH_RECORDING=1  apply the recording video preset (start OBS separately)
 #   BENCH_WINDOW=1279x719  request an explicit client window size
 #   BENCH_RUN_DIR=run/perf-1440  keep benchmark options, saves, and logs in a separate instance
 #   VISIBLE=1  show the game window (default: render on an invisible KWin virtual screen, still GPU-accelerated)
@@ -14,6 +15,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 profile="${1:-all}"; secs="${2:-30}"; cfg="${3:-}"
 extra=()
+if [[ "${BENCH_RECORDING:-}" == 1 ]]; then extra+=(-PbenchRecording=true); fi
 run_dir="${BENCH_RUN_DIR:-run}"
 extra+=(-PbenchRunDir="$run_dir")
 virtual_width=1280

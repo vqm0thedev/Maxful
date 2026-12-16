@@ -10,6 +10,22 @@ import java.util.Properties;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ConfigIOTest {
+	@Test
+	void motionBlurConfig() throws Exception {
+		Path file = dir.resolve("maxful.json");
+		Files.writeString(file, "{}");
+		MaxfulConfig config = ConfigIO.load(file, new Properties());
+		assertEquals(0.3f, config.motionBlurStrength);
+		for (String bad : new String[]{"-0.1", "1.01", "NaN", "Infinity"}) {
+			assertFalse(config.set("motionBlurStrength", bad));
+		}
+		assertTrue(config.set("motionBlurStrength", "0.65"));
+		ConfigIO.save(file, config);
+		assertEquals(0.65f, ConfigIO.load(file, new Properties()).motionBlurStrength);
+		config.applyProfile("vanilla");
+		assertEquals(0f, config.motionBlurStrength);
+	}
+
 	@TempDir Path dir;
 
 	@Test

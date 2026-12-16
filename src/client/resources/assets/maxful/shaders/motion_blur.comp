@@ -1,0 +1,28 @@
+#version 450 core
+layout(local_size_x=8, local_size_y=8) in;
+layout(binding=12) uniform sampler2D scene;
+layout(binding=13) uniform sampler2D depth;
+layout(binding=7, rgba8) writeonly uniform image2D result;
+layout(location=0) uniform mat4 previousClip;
+layout(location=4) uniform float exposure;
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(result);
+    if (any(greaterThanEqual(p, size))) return;
+    vec2 uv = (vec2(p) + 0.5) / vec2(size);
+    float z = texelFetch(depth, p, 0).r;
+    vec4 old = previousClip * vec4(uv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0);
+    vec2 velocity = (uv - (old.xy / max(old.w, 0.001) * 0.5 + 0.5)) * size * exposure;
+    float speed = length(velocity);
+    vec4 color = texelFetch(scene, p, 0);
+    if (old.w > 0.0 && speed > 0.5) {
+        vec2 stepUV = velocity * min(1.0, 24.0 / speed) / (4.0 * vec2(size));
+        for (int i = 1; i <= 2; ++i) {
+            color += textureLod(scene, uv + i * stepUV, 0.0);
+            color += textureLod(scene, uv - i * stepUV, 0.0);
+        }
+        color *= 0.2;
+    }
+    imageStore(result, p, color);
+}

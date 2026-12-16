@@ -56,6 +56,8 @@ public final class ConfigIO {
 			MaxfulConfig c = GSON.fromJson(Files.readString(file), MaxfulConfig.class);
 			if (c == null) return null;
 			if (c.computeBackend == null) c.computeBackend = "auto";
+			c.motionBlurStrength = Float.isFinite(c.motionBlurStrength)
+					? Math.clamp(c.motionBlurStrength, 0f, 1f) : 0.3f;
 			return c;
 		} catch (JsonParseException e) {
 			return null;

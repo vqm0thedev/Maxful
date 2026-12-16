@@ -4,6 +4,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.maxful.Maxful;
+import dev.maxful.client.RecordingPreset;
 import dev.maxful.bench.FrameStats;
 import dev.maxful.client.cull.CullingManager;
 import net.minecraft.client.Minecraft;
@@ -229,11 +230,15 @@ public final class BenchRunner {
 			abort(mc, "Disconnected while preparing the benchmark");
 			return;
 		}
-		mc.options.renderDistance().set(RENDER_DISTANCE);
-		mc.options.simulationDistance().set(SIMULATION_DISTANCE);
-		// uncapped: the default 120 FPS limit and V-Sync hide every difference above 120
-		mc.options.framerateLimit().set(net.minecraft.client.Options.UNLIMITED_FRAMERATE_CUTOFF);
-		mc.options.enableVsync().set(false);
+		if (Boolean.getBoolean("maxful.benchRecording")) {
+			RecordingPreset.apply(mc.options);
+		} else {
+			mc.options.renderDistance().set(RENDER_DISTANCE);
+			mc.options.simulationDistance().set(SIMULATION_DISTANCE);
+			// uncapped: the default 120 FPS limit and V-Sync hide every difference above 120
+			mc.options.framerateLimit().set(net.minecraft.client.Options.UNLIMITED_FRAMERATE_CUTOFF);
+			mc.options.enableVsync().set(false);
+		}
 		// the default "AFK" mode caps at 30 FPS after 60 s without input — a benchmark never touches the input
 		mc.options.inactivityFpsLimit().set(net.minecraft.client.InactivityFpsLimit.MINIMIZED);
 		if (VIEW != null && !measureCurrentView) {
@@ -435,6 +440,7 @@ public final class BenchRunner {
 		var dev = RenderSystem.tryGetDevice();
 		o.addProperty("gpu", dev == null ? "?" : dev.getRenderer() + " / " + dev.getVendor());
 		o.addProperty("renderDistance", mc.options.renderDistance().get());
+		o.addProperty("simulationDistance", mc.options.simulationDistance().get());
 		o.addProperty("effectiveRenderDistance", mc.options.getEffectiveRenderDistance());
 		o.addProperty("framebufferWidth", mc.getMainRenderTarget().width);
 		o.addProperty("framebufferHeight", mc.getMainRenderTarget().height);
