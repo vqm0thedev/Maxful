@@ -1,4 +1,8 @@
-#version 450 core
+#version 330 core
+#extension GL_ARB_compute_shader : require
+#extension GL_ARB_shader_image_load_store : require
+#extension GL_ARB_shading_language_420pack : require
+#extension GL_ARB_explicit_uniform_location : require
 layout(local_size_x=8, local_size_y=8) in;
 layout(binding=12) uniform sampler2D scene;
 layout(binding=13) uniform sampler2D depth;
@@ -8,7 +12,7 @@ layout(location=4) uniform float exposure;
 
 void main() {
     ivec2 p = ivec2(gl_GlobalInvocationID.xy);
-    ivec2 size = imageSize(result);
+    ivec2 size = textureSize(scene, 0);
     if (any(greaterThanEqual(p, size))) return;
     vec2 uv = (vec2(p) + 0.5) / vec2(size);
     float z = texelFetch(depth, p, 0).r;

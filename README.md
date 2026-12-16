@@ -19,7 +19,7 @@ culling, and startup controls. Use the search field to find a setting across all
 Open **Video Settings → Quality → Motion blur** to adjust the strength from 0 to 1.
 The default is **0.3**. Set it to **0** to disable the effect. Moving and turning
 the camera blurs the world according to speed and depth. The HUD stays sharp.
-The effect uses OpenGL 4.5 and skips Iris and Canvas installations.
+The effect uses OpenGL compute shaders and skips Iris and Canvas installations.
 
 **Performance → Recording preset → Apply** reduces render and simulation distances
 and several graphics settings while keeping the current resolution. The

@@ -22,15 +22,27 @@ public final class MotionBlur {
 	private static Object cameraEntity;
 	private static long last;
 	private static int program, sampler, output, width, height;
-	private static boolean failed;
+	private static boolean failed, checked;
 
 	private MotionBlur() {}
 
 	public static void render(Camera camera, Matrix4f view, Matrix4f projection) {
 		Minecraft mc = Minecraft.getInstance();
 		float strength = Maxful.config().motionBlurStrength;
+		if (!checked) {
+			checked = true;
+			var caps = GL.getCapabilities();
+			Maxful.LOG.info("Motion blur context {} GLSL {} GL45 {} compute {} DSA {} screen {}",
+					glGetString(GL_VERSION), glGetString(GL_SHADING_LANGUAGE_VERSION), caps.OpenGL45,
+					caps.GL_ARB_compute_shader, caps.GL_ARB_direct_state_access, mc.screen);
+			if (!(caps.OpenGL45 || (caps.GL_ARB_compute_shader && caps.GL_ARB_shader_image_load_store
+					&& caps.GL_ARB_shading_language_420pack && caps.GL_ARB_explicit_uniform_location
+					&& caps.GL_ARB_direct_state_access && caps.GL_ARB_copy_image && caps.GL_ARB_separate_shader_objects))) {
+				failed = true;
+			}
+		}
 		if (CUSTOM || failed || strength <= 0 || mc.screen != null || mc.getOverlay() != null
-				|| mc.gameRenderer.isPanoramicMode() || !GL.getCapabilities().OpenGL45) {
+				|| mc.gameRenderer.isPanoramicMode()) {
 			last = 0;
 			return;
 		}

@@ -198,7 +198,7 @@ public final class MaxfulConfigScreen extends VideoSettingsScreen {
 			}
 		};
 		slider.setTooltip(Tooltip.create(Component.literal(
-				"Blur follows camera movement and turning speed. Set to 0 to disable. Default 0.3. Requires OpenGL 4.5 without Iris or Canvas.")));
+				"Blur follows camera movement and turning speed. Set to 0 to disable. Default 0.3. Requires compute shader support without Iris or Canvas.")));
 		settings.addRow(slider, label);
 	}
 
