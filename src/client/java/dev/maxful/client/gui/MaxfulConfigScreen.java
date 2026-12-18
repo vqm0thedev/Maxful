@@ -161,11 +161,13 @@ public final class MaxfulConfigScreen extends VideoSettingsScreen {
 				case CHUNKS -> addChunkOptions();
 				case PERFORMANCE -> addPerformanceOptions();
 				case ADVANCED -> {
+					toggle("customTitleScreen", "Custom title screen", "Turn off to restore vanilla main menu buttons, background and mouse controls. Other menus keep their styling.", true, false);
 					toggle("styledMenus", "Rounded menu buttons", "Uses translucent Maxful buttons on the title, multiplayer, and world selection screens.", true, false);
 					toggle("menuMotion", "Menu animations", "Animates menu buttons and lets floating menus tilt with the pointer.", true, false);
 					toggle("floatingMenus", "Floating menus", "Tilts the title buttons and the multiplayer and world selection panels.", true, false);
 					toggle("memoryDedup", "Model memory deduplication", "Shares identical model data when resources load.", true, false);
 					toggle("directAtlasUpload", "Batched texture atlas uploads", "Uploads static atlas textures together when resource packs load.", true, false);
+					toggle("refuseServerCustomPackets", "Refuse server custom packets", "Blocks multiplayer mod payloads, including voice chat. Disable and reconnect for servers requiring mod channels.", true, false);
 					toggle("debloat", "Debloat", "Skips telemetry and background Realms notifications. Restart to apply startup changes.", true, false);
 					if (filter.isEmpty()) {
 						settings.addText(Component.literal(String.join("\n", JvmAdvisor.current())));

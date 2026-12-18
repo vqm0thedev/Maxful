@@ -112,6 +112,18 @@ public final class ChunkArena {
 		if (arena != null) arena.free(s.allocation);
 	}
 
+	public static synchronized void releaseUnused() {
+		if (arena == null || arena.usedVertices() != 0) return;
+		for (GpuBuffer page : pages) page.close();
+		pages.clear();
+		arena = null;
+		for (int i = 0; i < staging.length; i++) {
+			if (staging[i] != null) staging[i].close();
+			staging[i] = null;
+		}
+		stagingUsed = 0;
+	}
+
 	public static synchronized String stats() {
 		if (arena == null) return "arena unused";
 		return String.format(java.util.Locale.ROOT, "arena pages=%d used=%dMB fallbacks=%d",

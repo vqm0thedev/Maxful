@@ -35,7 +35,7 @@ abstract class LevelRendererOcclusionMixin {
 	private void maxful$frame(GraphicsResourceAllocator alloc, DeltaTracker delta, boolean renderOutline, Camera camera,
 							  Matrix4f modelView, Matrix4f projection, Matrix4f cullingProjection, GpuBufferSlice fog,
 							  Vector4f fogColor, boolean sky, CallbackInfo ci) {
-		maxful$active = GpuSectionCuller.enabled();
+		maxful$active = GpuSectionCuller.enabled() && Minecraft.getInstance().isWindowActive();
 		if (maxful$active) {
 			maxful$projection = projection;
 		} else {

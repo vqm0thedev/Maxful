@@ -41,7 +41,7 @@ public final class MotionBlur {
 				failed = true;
 			}
 		}
-		if (CUSTOM || failed || strength <= 0 || mc.screen != null || mc.getOverlay() != null
+		if (!mc.isWindowActive() || mc.getWindow().isMinimized() || CUSTOM || failed || strength <= 0 || mc.screen != null || mc.getOverlay() != null
 				|| mc.gameRenderer.isPanoramicMode()) {
 			last = 0;
 			return;
@@ -126,9 +126,13 @@ public final class MotionBlur {
 		}
 	}
 
-	public static void close() {
+	public static void resetHistory() {
 		cameraEntity = null;
 		last = 0;
+	}
+
+	public static void close() {
+		resetHistory();
 		if (output != 0) glDeleteTextures(output);
 		if (sampler != 0) glDeleteSamplers(sampler);
 		if (program != 0) glDeleteProgram(program);

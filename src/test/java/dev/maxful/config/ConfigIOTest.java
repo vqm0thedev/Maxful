@@ -11,6 +11,20 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ConfigIOTest {
 	@Test
+	void titleAndNetworkOptionsAreIndependent() throws Exception {
+		Path file = dir.resolve("maxful.json");
+		Files.writeString(file, "{}");
+		MaxfulConfig config = ConfigIO.load(file, new Properties());
+		assertTrue(config.customTitleScreen);
+		assertTrue(config.refuseServerCustomPackets);
+		assertTrue(config.set("customTitleScreen", "false"));
+		ConfigIO.save(file, config);
+		config = ConfigIO.load(file, new Properties());
+		assertFalse(config.customTitleScreen);
+		assertTrue(config.floatingMenus && config.styledMenus && config.refuseServerCustomPackets);
+	}
+
+	@Test
 	void motionBlurConfig() throws Exception {
 		Path file = dir.resolve("maxful.json");
 		Files.writeString(file, "{}");

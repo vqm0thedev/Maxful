@@ -20,6 +20,8 @@ public final class ClientSessionReport {
 	private static volatile ClientSessionReport current;
 	private static volatile boolean minimized;
 	private static volatile long lastTick;
+	private static volatile Thread clientThread;
+	private long reportedTick;
 
 	private final Instant started = Instant.now();
 	private final long pid = ProcessHandle.current().pid();
@@ -70,6 +72,7 @@ public final class ClientSessionReport {
 	}
 
 	public static void clientTick() {
+		if (clientThread == null) clientThread = Thread.currentThread();
 		lastTick = System.currentTimeMillis();
 	}
 
@@ -86,6 +89,17 @@ public final class ClientSessionReport {
 	private void writeSnapshot() throws IOException {
 		Runtime runtime = Runtime.getRuntime();
 		long tick = lastTick;
+		Thread thread = clientThread;
+		String trace = "";
+		if (tick != 0 && thread != null && System.currentTimeMillis() - tick >= 5000) {
+			StringBuilder stack = new StringBuilder("Client stack during tick gap:\n");
+			for (StackTraceElement frame : thread.getStackTrace()) stack.append("  at ").append(frame).append('\n');
+			trace = stack.toString();
+			if (reportedTick != tick) {
+				reportedTick = tick;
+				Maxful.LOG.warn("No client tick for at least 5 seconds. {}", trace);
+			}
+		}
 		Files.writeString(pending, """
 				Maxful client session snapshot
 				If recovered from the previous launch, the client ended without completing shutdown.
@@ -101,7 +115,7 @@ public final class ClientSessionReport {
 				and any JVM fatal-error log named hs_err_pid%d.log.
 				""".formatted(started, Instant.now(), tick == 0 ? "none yet" : Instant.ofEpochMilli(tick),
 				minimized, pid, Runtime.version(), System.getProperty("os.name"), System.getProperty("os.arch"),
-				(runtime.totalMemory() - runtime.freeMemory()) >> 20, runtime.totalMemory() >> 20, runtime.maxMemory() >> 20, pid));
+				(runtime.totalMemory() - runtime.freeMemory()) >> 20, runtime.totalMemory() >> 20, runtime.maxMemory() >> 20, pid) + trace);
 		try {
 			Files.move(pending, marker, ATOMIC_MOVE, REPLACE_EXISTING);
 		} catch (AtomicMoveNotSupportedException e) {

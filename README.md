@@ -89,8 +89,13 @@ log (`hs_err_pid*.log`). A forced close can also produce a session snapshot.
 ## Multiplayer privacy and latency
 
 The sign editor keeps literal text and explicit fallback text from multiplayer servers. This prevents
-locally resolved translations or key bindings from being included in sign edit replies. Registered
-Fabric mod channels keep their own receivers. The client discards unhandled play payloads.
+locally resolved translations or key bindings from being included in sign edit replies. In Advanced, **Refuse server custom packets** defaults to on. It blocks incoming mod channels
+and channel registration during multiplayer configuration and play. Disable it and reconnect for
+voice chat or servers that require mod handshakes. It leaves local worlds, outgoing traffic and
+protocol translation alone. Servers may still identify ViaFabricPlus.
+
+Turn off **Advanced → Custom title screen** for vanilla main menu buttons and background without changing other menus.
+If client ticks stop for five seconds, check `logs/latest.log` for the sampled client stack.
 
 Minecraft already handles socket I/O on Netty threads and uses TCP_NODELAY. A Minecraft connection
 uses the route selected by the operating system. Combining Ethernet and Wi‑Fi for one connection

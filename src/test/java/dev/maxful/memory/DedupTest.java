@@ -18,6 +18,15 @@ class DedupTest {
 	}
 
 	@Test
+	void fullPoolStillReusesExistingValues() {
+		Dedup<String> pool = new Dedup<>(1);
+		String first = pool.intern(new String("first"));
+		assertEquals("second", pool.intern("second"));
+		assertSame(first, pool.intern(new String("first")));
+		assertEquals(1, pool.unique());
+	}
+
+	@Test
 	void nullPassesThrough() {
 		assertNull(new Dedup<Vector3f>().intern(null));
 	}

@@ -8,11 +8,13 @@ import java.util.List;
 /** All Maxful options. Public fields so Gson and the config screen can reach them directly. */
 public final class MaxfulConfig {
 	public float motionBlurStrength = 0.3f;
+	public boolean customTitleScreen = true;
 	public boolean styledMenus = true;
 	public boolean menuMotion = true;
 	public boolean floatingMenus = true;
 	/** Skip telemetry work and background Realms notification checks. */
 	public boolean debloat = true;
+	public volatile boolean refuseServerCustomPackets = true;
 	/** Reuse the terrain layer list and model-view matrix when building chunk draws. */
 	public boolean fastChunkDrawSetup = true;
 	/** Skip rendering entities beyond {@link #entityCullDistance} or hidden behind blocks. */

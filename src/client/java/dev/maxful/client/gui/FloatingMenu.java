@@ -31,7 +31,7 @@ public final class FloatingMenu {
 	}
 
 	public static boolean hasTitleControls(@Nullable Screen screen) {
-		return screen instanceof TitleScreen && Maxful.config().floatingMenus
+		return screen instanceof TitleScreen && Maxful.config().customTitleScreen && Maxful.config().floatingMenus
 				&& Maxful.config().styledMenus && !Maxful.isLoaded("fancymenu");
 	}
 

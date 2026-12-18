@@ -22,6 +22,8 @@ public final class StaticAtlasUpload {
 	private StaticAtlasUpload() {}
 
 	public static boolean upload(GpuTexture texture, List<TextureAtlasSprite> sprites, int maxMip) {
+		// Avoid a full-size native staging copy above 64 MiB. Vanilla can upload by sprite.
+		if ((long) texture.getWidth(0) * texture.getHeight(0) > (16L << 20)) return false;
 		var resources = Minecraft.getInstance().getResourceManager();
 		for (String shader : List.of("core/animate_sprite.vsh", "core/animate_sprite_blit.fsh", "include/animation_sprite.glsl")) {
 			if (resources.getResource(Identifier.withDefaultNamespace("shaders/" + shader))

@@ -41,7 +41,7 @@ public final class MenuAppearance {
 		if (!isBrowser(screen) && !(screen instanceof TitleScreen || screen instanceof DirectJoinServerScreen
 				|| screen instanceof ManageServerScreen || screen instanceof DisconnectedScreen || screen instanceof SessionRecoveryScreen)) return false;
 		if (!Maxful.config().styledMenus) return false;
-		if (screen instanceof TitleScreen && Maxful.isLoaded("fancymenu")) return false;
+		if (screen instanceof TitleScreen && (!Maxful.config().customTitleScreen || Maxful.isLoaded("fancymenu"))) return false;
 		drawButton(button, graphics, false, false, false);
 		return true;
 	}

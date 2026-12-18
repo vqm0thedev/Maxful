@@ -61,7 +61,7 @@ dependencies {
 	modLocalRuntime "com.terraformersmc:modmenu:${project.modmenu_version}"
 	modLocalRuntime 'maven.modrinth:auth-me:fmliMC7y'
 	include 'maven.modrinth:auth-me:fmliMC7y'
-	modLocalRuntime 'maven.modrinth:reimagined-intro:ot64jWoj'
+	modImplementation 'maven.modrinth:reimagined-intro:ot64jWoj'
 	include 'maven.modrinth:reimagined-intro:ot64jWoj'
 
 	// Vulkan compute for the secondary GPU. Pure Java on Linux/Windows; same LWJGL version Minecraft ships.

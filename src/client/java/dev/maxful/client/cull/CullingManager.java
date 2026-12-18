@@ -60,7 +60,7 @@ public final class CullingManager {
 	private volatile String backendMode;
 	private long tick;
 	private ClientLevel gridLevel;
-	private ClientLevel seenLevel;
+	private volatile ClientLevel seenLevel;
 	private boolean collectNextFrame;
 	private boolean collectThisFrame;
 	private long terrainRevision;
@@ -169,10 +169,12 @@ public final class CullingManager {
 		if (seenLevel != level) {
 			clearSeen();
 			seenLevel = level;
+			gridLevel = null;
+			results = null;
 		}
 		boolean active = level != null && c.occlusionCulling && (c.entityCulling || c.blockEntityCulling);
 		var window = mc.getWindow();
-		boolean hidden = window.isIconified() || window.isMinimized();
+		boolean hidden = !mc.isWindowActive() || window.isIconified() || window.isMinimized();
 		collectNextFrame = active && !hidden;
 		if (!active) {
 			clearSeen();
@@ -248,16 +250,19 @@ public final class CullingManager {
 		worker.execute(() -> {
 			long t0 = System.nanoTime();
 			try {
+				if (seenLevel != level) return;
 				ensureBackend(mode, vendor);
 				if (rebuild) {
 					GridBuilder.rebuild(grid, level, ox, oy, oz);
 					gridRevision = revision;
 				}
+				if (seenLevel != level) return;
 				BitSet visible = backend.cull(grid, cam, boxes, n);
 				Int2ObjectOpenHashMap<AABB> he = new Int2ObjectOpenHashMap<>();
 				LongOpenHashSet hb = new LongOpenHashSet();
 				for (int i = 0; i < ne; i++) if (!visible.get(i)) he.put(entityIds[i], entityBounds[i]);
 				for (int i = 0; i < nb; i++) if (!visible.get(ne + i)) hb.add(bePos[i]);
+				if (seenLevel != level) return;
 				results = new Results(jobTick, level, cp, revision, he, hb);
 				lastTested = n;
 				lastHidden = he.size() + hb.size();

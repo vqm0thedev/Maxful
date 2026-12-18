@@ -40,6 +40,7 @@
     "gl.LevelRendererOutlineMixin",
     "gl.OutlineBufferSourceMixin",
     "network.SignEditScreenMixin",
+    "network.ServerPayloadMixin",
     "network.ClientPayloadMixin",
     "network.ClientLightUpdatesMixin",
     "gl.NativeImageAccessor",

@@ -19,8 +19,13 @@ abstract class MotionBlurMixin {
 		MotionBlur.render(camera, view, projection);
 	}
 
-	@Inject(method = {"setLevel", "close"}, at = @At("HEAD"))
+	@Inject(method = "setLevel", at = @At("HEAD"))
 	private void maxful$resetBlur(CallbackInfo ci) {
+		MotionBlur.resetHistory();
+	}
+
+	@Inject(method = "close", at = @At("HEAD"))
+	private void maxful$closeBlur(CallbackInfo ci) {
 		MotionBlur.close();
 	}
 }
