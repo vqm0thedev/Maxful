@@ -10,10 +10,26 @@ a patched upstream JDK for Java updates. The generated image stays local.
 
 The build uses upstream HotSpot and jlink, includes javac, JNI headers and lib/src.zip,
 and omits jlink and jpackage from the client image. Use your original JDK for packaging.
-It generates a shared class archive for compact object headers. String deduplication
-trades some CPU time for fewer duplicate string arrays. G1 can check for idle collection
-after 30 seconds and uses a 20–40% free heap target when resizing. Avoid setting Xms
-equal to Xmx if you want G1 to return unused heap. Launcher flags can override the defaults.
+It generates a shared class archive for compact object headers. G1 can check
+for idle collection after 30 seconds. Heap sizing uses the original ergonomic defaults.
+Avoid setting Xms equal to Xmx if you want G1 to return unused heap. Launcher flags can override the defaults.
+
+## Train the client image
+
+The local build includes a Minecraft-trained shared class archive and pre-generated
+method handles. To repeat training, launch your client on the same OpenJDK version with
+`-XX:DumpLoadedClassList=/absolute/path/to/loaded.lst`, load a world and quit normally.
+Move the existing image aside, then run
+
+```bash
+bash CustomJDK/build.sh /absolute/path/to/temurin-25 /absolute/path/to/loaded.lst
+```
+
+The script selects class names present in the new JDK image and Java method-handle
+signatures for jlink and class data sharing. No game or mod bytecode is embedded.
+Keep raw profiles local because they can contain file paths. Training increases the
+archive size and can reduce class generation during startup. The profile is optional.
+The recipe uses the upstream VM binary, without changes to HotSpot source.
 
 ## Compare memory
 
