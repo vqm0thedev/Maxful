@@ -14,7 +14,7 @@ public final class MaxfulConfig {
 	public boolean floatingMenus = true;
 	/** Skip telemetry work and background Realms notification checks. */
 	public boolean debloat = true;
-	public volatile boolean refuseServerCustomPackets = true;
+	public volatile boolean refuseServerCustomPackets = false;
 	/** Reuse the terrain layer list and model-view matrix when building chunk draws. */
 	public boolean fastChunkDrawSetup = true;
 	/** Skip rendering entities beyond {@link #entityCullDistance} or hidden behind blocks. */

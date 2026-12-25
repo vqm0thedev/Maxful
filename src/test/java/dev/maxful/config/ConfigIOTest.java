@@ -16,8 +16,10 @@ class ConfigIOTest {
 		Files.writeString(file, "{}");
 		MaxfulConfig config = ConfigIO.load(file, new Properties());
 		assertTrue(config.customTitleScreen);
-		assertTrue(config.refuseServerCustomPackets);
+		assertFalse(config.refuseServerCustomPackets);
 		assertTrue(config.set("customTitleScreen", "false"));
+		assertFalse(config.refuseServerCustomPackets);
+		assertTrue(config.set("refuseServerCustomPackets", "true"));
 		ConfigIO.save(file, config);
 		config = ConfigIO.load(file, new Properties());
 		assertFalse(config.customTitleScreen);

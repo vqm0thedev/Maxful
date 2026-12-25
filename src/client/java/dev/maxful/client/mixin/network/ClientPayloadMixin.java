@@ -1,5 +1,6 @@
 package dev.maxful.client.mixin.network;
 
+import dev.maxful.Maxful;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import org.spongepowered.asm.mixin.Mixin;
@@ -13,6 +14,6 @@ abstract class ClientPayloadMixin {
 	@Inject(method = "handleUnknownCustomPayload", at = @At("HEAD"), cancellable = true)
 	private void maxful$ignoreUnhandledPayload(CustomPacketPayload payload, CallbackInfo ci) {
 		ClientPacketListener listener = (ClientPacketListener) (Object) this;
-		if (!listener.getConnection().isMemoryConnection()) ci.cancel();
+		if (!listener.getConnection().isMemoryConnection() && Maxful.config().refuseServerCustomPackets) ci.cancel();
 	}
 }
