@@ -17,20 +17,20 @@ abstract class ClientLevelCullingMixin {
 	@Inject(method = "setBlocksDirty", at = @At("HEAD"))
 	private void maxful$blockChanged(BlockPos pos, BlockState previous, BlockState next, CallbackInfo ci) {
 		if (previous.isSolidRender() != next.isSolidRender()) {
-			GroundVisibility.invalidate();
+			GroundVisibility.blockChanged(pos);
 			CullingManager.get().blockChanged((ClientLevel) (Object) this, pos);
 		}
 	}
 
 	@Inject(method = "onChunkLoaded", at = @At("TAIL"))
 	private void maxful$chunkLoaded(ChunkPos pos, CallbackInfo ci) {
-		GroundVisibility.invalidate();
+		GroundVisibility.chunkChanged(pos.getMinBlockX(), pos.getMinBlockZ());
 		CullingManager.get().chunkChanged((ClientLevel) (Object) this, pos);
 	}
 
 	@Inject(method = "unload", at = @At("TAIL"))
 	private void maxful$chunkUnloaded(LevelChunk chunk, CallbackInfo ci) {
-		GroundVisibility.invalidate();
+		GroundVisibility.chunkChanged(chunk.getPos().getMinBlockX(), chunk.getPos().getMinBlockZ());
 		CullingManager.get().chunkChanged((ClientLevel) (Object) this, chunk.getPos());
 	}
 }

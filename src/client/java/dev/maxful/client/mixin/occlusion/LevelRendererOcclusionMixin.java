@@ -20,6 +20,8 @@ import net.minecraft.client.renderer.chunk.CompiledSectionMesh;
 import net.minecraft.client.renderer.chunk.SectionMesh;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Util;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector4f;
@@ -39,6 +41,7 @@ abstract class LevelRendererOcclusionMixin {
 	@Unique private float maxful$lastScale;
 	@Unique private boolean maxful$active;
 	@Unique private boolean maxful$sections;
+	@Unique private long maxful$drawTime;
 	@Unique private Matrix4f maxful$projection;
 
 	@Inject(method = "renderLevel", at = @At("HEAD"))
@@ -84,6 +87,7 @@ abstract class LevelRendererOcclusionMixin {
 	@Inject(method = "prepareChunkRenders", at = @At("HEAD"))
 	private void maxful$beginSections(Matrix4fc modelView, double x, double y, double z,
 									 CallbackInfoReturnable<?> cir) {
+		maxful$drawTime = Util.getMillis();
 		maxful$sections = false;
 		if (!maxful$active || !(modelView instanceof Matrix4f matrix)) return;
 		RenderTarget target = Minecraft.getInstance().getMainRenderTarget();
@@ -97,10 +101,17 @@ abstract class LevelRendererOcclusionMixin {
 		GpuSectionCuller.stopTracking();
 	}
 
-	/** Every section vanilla is about to draw is recorded for this frame's GPU test; ones proven hidden get no draws. */
+	@Redirect(method = "prepareChunkRenders", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/util/Util;getMillis()J"))
+	private long maxful$frameTime() {
+		return maxful$drawTime;
+	}
+
 	@WrapOperation(method = "prepareChunkRenders", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;getSectionMesh()Lnet/minecraft/client/renderer/chunk/SectionMesh;"))
 	private SectionMesh maxful$occlusion(SectionRenderDispatcher.RenderSection section, Operation<SectionMesh> original) {
+		SectionMesh mesh = original.call(section);
+		if (mesh == CompiledSectionMesh.UNCOMPILED || mesh == CompiledSectionMesh.EMPTY) return mesh;
 		if (maxful$view != null) {
 			BlockPos pos = section.getRenderOrigin();
 			int x = pos.getX(), y = pos.getY(), z = pos.getZ();
@@ -108,8 +119,7 @@ abstract class LevelRendererOcclusionMixin {
 			if (planes.maxful$testBox(x - 1, y - 1, z - 1, x + 17, y + 17, z + 17) >= 0
 					|| maxful$ground.hidden(pos)) return CompiledSectionMesh.EMPTY;
 		}
-		SectionMesh mesh = original.call(section);
-		if (!maxful$sections || mesh == CompiledSectionMesh.UNCOMPILED || mesh == CompiledSectionMesh.EMPTY) return mesh;
+		if (!maxful$sections) return mesh;
 		BlockPos o = section.getRenderOrigin();
 		return GpuSectionCuller.recordAndShouldHide(section.getSectionNode(), o.getX(), o.getY(), o.getZ())
 				? CompiledSectionMesh.EMPTY : mesh;
