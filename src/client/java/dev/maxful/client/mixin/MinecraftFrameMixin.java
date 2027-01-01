@@ -25,6 +25,7 @@ abstract class MinecraftFrameMixin {
 	private void maxful$frame(boolean advance, CallbackInfo ci) {
 		Minecraft mc = (Minecraft) (Object) this;
 		Window window = mc.getWindow();
+		ClientSessionReport.clientFrame();
 		ClientSessionReport.windowState(window.isIconified() || window.isMinimized());
 		FrameClock.onFrame();
 		BenchRunner.frame(mc);

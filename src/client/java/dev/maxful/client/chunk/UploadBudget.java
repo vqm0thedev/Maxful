@@ -1,6 +1,7 @@
 package dev.maxful.client.chunk;
 
 import dev.maxful.Maxful;
+import dev.maxful.scheduling.BudgetedDrain;
 import dev.maxful.client.mixin.gl.SectionRenderDispatcherAccessor;
 import net.minecraft.client.renderer.chunk.SectionMesh;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
@@ -26,16 +27,11 @@ public final class UploadBudget {
 		}
 		Queue<Runnable> uploads = a.maxful$toUpload();
 		long deadline = System.nanoTime() + budgetMicros * 1000L;
-		Runnable r;
-		int done = 0;
 		long byteCap = Maxful.config().uploadBudgetKB * 1024L;
-		while ((done == 0 || (System.nanoTime() < deadline && (byteCap <= 0 || ChunkArena.frameBytes() < byteCap)))
-				&& (r = uploads.poll()) != null) {
-			r.run();
-			done++;
-		}
+		// Close old meshes first so a sustained upload backlog cannot retain them indefinitely.
 		Queue<SectionMesh> close = a.maxful$toClose();
-		SectionMesh m;
-		while ((m = close.poll()) != null) m.close();
+		BudgetedDrain.run(close, SectionMesh::close, () -> System.nanoTime() < deadline);
+		BudgetedDrain.run(uploads, Runnable::run, () -> System.nanoTime() < deadline
+				&& (byteCap <= 0 || ChunkArena.frameBytes() < byteCap));
 	}
 }

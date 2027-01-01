@@ -21,7 +21,7 @@ abstract class LevelRendererUploadMixin {
 		maxful$syncNanos = 0;
 	}
 
-	// Protect player edits, but send bursts of nearby scenery rebuilds to vanilla workers.
+	// Preserve prompt edits while preventing a burst of player-marked updates from bypassing the budget.
 	@Redirect(method = "compileSections", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher;rebuildSectionSync(Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;Lnet/minecraft/client/renderer/chunk/RenderRegionCache;)V"))
 	private void maxful$limitRebuilds(SectionRenderDispatcher dispatcher, SectionRenderDispatcher.RenderSection section,
@@ -29,7 +29,7 @@ abstract class LevelRendererUploadMixin {
 		long budget = Maxful.config().uploadBudgetMicros * 1000L;
 		if (budget <= 0) {
 			dispatcher.rebuildSectionSync(section, cache);
-		} else if (maxful$syncNanos >= budget && !section.isDirtyFromPlayer()) {
+		} else if (maxful$syncNanos >= budget) {
 			section.rebuildSectionAsync(cache);
 		} else {
 			long start = System.nanoTime();

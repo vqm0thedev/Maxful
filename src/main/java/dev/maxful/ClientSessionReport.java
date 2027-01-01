@@ -20,6 +20,7 @@ public final class ClientSessionReport {
 	private static volatile ClientSessionReport current;
 	private static volatile boolean minimized;
 	private static volatile long lastTick;
+	private static volatile long lastFrame;
 	private static volatile Thread clientThread;
 	private long reportedTick;
 
@@ -71,6 +72,11 @@ public final class ClientSessionReport {
 		if (minimized != hidden) minimized = hidden;
 	}
 
+	public static void clientFrame() {
+		clientThread = Thread.currentThread();
+		lastFrame = System.currentTimeMillis();
+	}
+
 	public static void clientTick() {
 		if (clientThread == null) clientThread = Thread.currentThread();
 		lastTick = System.currentTimeMillis();
@@ -88,16 +94,16 @@ public final class ClientSessionReport {
 
 	private void writeSnapshot() throws IOException {
 		Runtime runtime = Runtime.getRuntime();
-		long tick = lastTick;
+		long tick = lastFrame != 0 ? lastFrame : lastTick;
 		Thread thread = clientThread;
 		String trace = "";
 		if (tick != 0 && thread != null && System.currentTimeMillis() - tick >= 5000) {
-			StringBuilder stack = new StringBuilder("Client stack during tick gap:\n");
+			StringBuilder stack = new StringBuilder("Client stack during frame gap:\n");
 			for (StackTraceElement frame : thread.getStackTrace()) stack.append("  at ").append(frame).append('\n');
 			trace = stack.toString();
 			if (reportedTick != tick) {
 				reportedTick = tick;
-				Maxful.LOG.warn("No client tick for at least 5 seconds. {}", trace);
+				Maxful.LOG.warn("No client frame for at least 5 seconds. {}", trace);
 			}
 		}
 		Files.writeString(pending, """
@@ -105,7 +111,7 @@ public final class ClientSessionReport {
 				If recovered from the previous launch, the client ended without completing shutdown.
 				Session started (UTC): %s
 				Snapshot written (UTC): %s
-				Last client tick (UTC): %s
+				Last client frame or tick (UTC): %s
 				Window minimized: %s
 				Process ID: %d
 				Java: %s
