@@ -18,6 +18,7 @@ import net.minecraft.client.resources.model.Material;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
+import net.minecraft.data.AtlasIds;
 import net.minecraft.util.SpecialDates;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.ChestBlock;
@@ -71,7 +72,7 @@ public final class ChestBaker {
 		BlockPos pos = be.getBlockPos();
 		ChestType type = state.hasProperty(ChestBlock.TYPE) ? state.getValue(ChestBlock.TYPE) : ChestType.SINGLE;
 		Material material = Sheets.chooseMaterial(materialType(be), type);
-		TextureAtlas blocks = Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(TextureAtlas.LOCATION_BLOCKS);
+		TextureAtlas blocks = Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS);
 		TextureAtlasSprite sprite = blocks.getSprite(material.texture());
 
 		PoseStack pose = new PoseStack();

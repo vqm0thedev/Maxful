@@ -23,7 +23,7 @@ final class ControlCommands {
 			case "set" -> {
 				if (!cfg.set(a.get(0), a.get(1))) throw new IllegalArgumentException("bad option or value");
 				Maxful.saveConfig();
-				if (!"gpuOcclusionCulling".equals(a.get(0)) && !"skipRedundantFrameClears".equals(a.get(0))) {
+				if (!"gpuOcclusionCulling".equals(a.get(0)) && !"skipRedundantFrameClears".equals(a.get(0)) && !"bulkModelVertices".equals(a.get(0))) {
 					mc.levelRenderer.allChanged();
 				}
 				yield a.get(0) + "=" + cfg.get(a.get(0));

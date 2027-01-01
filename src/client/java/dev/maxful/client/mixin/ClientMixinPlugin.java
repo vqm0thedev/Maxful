@@ -16,14 +16,19 @@ public final class ClientMixinPlugin implements IMixinConfigPlugin {
 			PACKAGE + "gl.LevelRendererUploadMixin");
 
 	private boolean sodium;
+	private boolean customModelRenderer;
 
 	@Override
 	public void onLoad(String mixinPackage) {
 		sodium = FabricLoader.getInstance().isModLoaded("sodium");
+		customModelRenderer = sodium || FabricLoader.getInstance().isModLoaded("iris")
+				|| FabricLoader.getInstance().isModLoaded("canvas")
+				|| FabricLoader.getInstance().isModLoaded("entity_model_features");
 	}
 
 	@Override
 	public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+		if (customModelRenderer && mixinClassName.startsWith(PACKAGE + "model.")) return false;
 		return !sodium || !(VANILLA_CHUNK_MIXINS.contains(mixinClassName)
 				|| mixinClassName.startsWith(PACKAGE + "arena.")
 				|| mixinClassName.startsWith(PACKAGE + "occlusion."));

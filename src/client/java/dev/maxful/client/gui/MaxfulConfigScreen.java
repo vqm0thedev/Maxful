@@ -230,6 +230,8 @@ public final class MaxfulConfigScreen extends VideoSettingsScreen {
 		recording.setTooltip(Tooltip.create(Component.literal(
 				"Sets render distance to 8 and simulation to 5. Reduces particles, disables clouds, entity shadows, texture filtering and VSync, and uncaps FPS. Keeps your resolution.")));
 		settings.addRow(recording, "Recording preset");
+		toggle("bulkModelVertices", "Fast entity model writes", "Batches model vertex writes while retaining full model detail. Inactive with custom model renderers.",
+				!sodium && !Maxful.isLoaded("iris") && !Maxful.isLoaded("canvas") && !Maxful.isLoaded("entity_model_features"), false);
 		toggle("entityCulling", "Entity culling", "Skips entities that are too far away or hidden behind blocks.", true, false);
 		slider("entityCullDistance", "Entity cull distance", 16, 256, 1, " blocks", "",
 				"Sets Maxful’s distance limit for rendering entities.", true);

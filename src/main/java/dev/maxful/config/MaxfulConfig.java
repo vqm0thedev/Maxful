@@ -17,6 +17,8 @@ public final class MaxfulConfig {
 	public volatile boolean refuseServerCustomPackets = false;
 	/** Reuse the terrain layer list and model-view matrix when building chunk draws. */
 	public boolean fastChunkDrawSetup = true;
+	/** Reserve entity-model vertex space per cube instead of per vertex. */
+	public boolean bulkModelVertices = true;
 	/** Skip rendering entities beyond {@link #entityCullDistance} or hidden behind blocks. */
 	public boolean entityCulling = true;
 	/** Skip rendering block entities beyond {@link #blockEntityCullDistance} or hidden behind blocks. */

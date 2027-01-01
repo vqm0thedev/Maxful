@@ -103,3 +103,7 @@ tasks.register('compileShaders', Exec) {
 	commandLine 'glslc', '--target-env=vulkan1.1', '-O', 'src/main/shaders/cull.comp', '-o', 'src/main/resources/assets/maxful/shaders/cull.spv'
 	onlyIf { ['glslc', '--version'].execute().waitFor() == 0 }
 }
+
+// Compare optimized entity vertex output with Minecraft's client encoder.
+sourceSets.test.compileClasspath += sourceSets.client.output + sourceSets.client.compileClasspath
+sourceSets.test.runtimeClasspath += sourceSets.client.output + sourceSets.client.runtimeClasspath

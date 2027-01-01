@@ -5,6 +5,9 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "MinecraftFrameMixin",
+    "model.BufferBuilderModelMixin",
+    "model.ModelCubeMixin",
+    "model.SpriteCoordinateExpanderMixin",
     "gl.MotionBlurMixin",
     "gui.OptionsScreenMixin",
     "gui.FloatingMenuBackgroundMixin",
